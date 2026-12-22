@@ -40,13 +40,20 @@ case "$CONFIGURATION" in
         ;;
 esac
 
-# Builds one architecture and echoes the directory its product landed in.
+# Builds one architecture, copies its product aside, and echoes the copy's path.
+#
+# The copy is load-bearing. Swift 6.4's SwiftPM puts every triple's release products in
+# the same `.build/out/Products/Release`, so the x86_64 build overwrote the arm64 binary
+# and lipo was handed one x86_64 file twice. Earlier toolchains kept a directory per
+# triple, which is why this worked on the runner and broke here only after the CLT update.
 build_arch() {
     arch="$1"
     triple="$arch-apple-macosx$DEPLOYMENT_TARGET"
+    slice="$ROOT/.build/ADIFMagic-$arch"
 
     swift build --configuration release --triple "$triple" --product ADIFMagic >&2
-    swift build --configuration release --triple "$triple" --show-bin-path
+    cp "$(swift build --configuration release --triple "$triple" --show-bin-path)/ADIFMagic" "$slice"
+    echo "$slice"
 }
 
 echo "Building ($CONFIGURATION)…"
@@ -65,7 +72,7 @@ else
     X86_BIN="$(build_arch x86_64)"
 
     BIN="$ROOT/.build/ADIFMagic-universal"
-    lipo -create -output "$BIN" "$ARM_BIN/ADIFMagic" "$X86_BIN/ADIFMagic"
+    lipo -create -output "$BIN" "$ARM_BIN" "$X86_BIN"
 fi
 
 echo "Assembling bundle…"

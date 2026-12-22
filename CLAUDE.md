@@ -166,6 +166,13 @@ it does for a real app icon rather than a generic fallback.
   the suite by its exit status, never by the log. `Scripts/test.sh` now passes
   `-plugin-path` when that directory exists. A toolchain update is a reason to run the
   suite from clean before trusting it.
+- **The same update broke the local release build, and nothing noticed for a month.**
+  Swift 6.4's SwiftPM writes every triple's release products to one
+  `.build/out/Products/Release`, so the x86_64 slice overwrote the arm64 one and `lipo`
+  refused two x86_64 files. Only `bundle.sh release` exercises that, and the pre-push
+  gate builds debug, so it surfaced on 2026-12-21 during the rename. `build_arch` now
+  copies each slice aside before the next build. The runner's Swift 6.3 kept a directory
+  per triple, which is why `v26.11.27` built there.
 - **`NSTableView.clickedColumn` is never set for a header click.** It stays -1, so a
   header context menu cannot ask the table which column it is for. `GridViewController`
   installs its own `NSTableHeaderView` subclass that records the column in
