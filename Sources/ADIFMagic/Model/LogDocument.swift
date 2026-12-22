@@ -92,7 +92,7 @@ final class LogDocument: NSDocument {
     /// content to `.txt` (decision 13). The app judges by content and opens what it is
     /// given, so the open panel must not grey those files out.
     override class var readableTypes: [String] {
-        ["com.ww8l.adifeditor.adi", "public.plain-text", "public.data"]
+        ["com.ww8l.adifmagic.adi", "public.plain-text", "public.data"]
     }
 
     override class func isNativeType(_ type: String) -> Bool { true }
@@ -383,7 +383,7 @@ private extension ADIFParseError {
         }
 
         return NSError(
-            domain: "com.ww8l.adifeditor",
+            domain: "com.ww8l.adifmagic",
             code: 1,
             userInfo: [
                 NSLocalizedDescriptionKey: description,

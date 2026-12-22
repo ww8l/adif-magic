@@ -1,4 +1,4 @@
-# ADIF Editor — working context
+# WW8L ADIF Magic — working context
 
 A native macOS ADIF log editor for amateur radio, with POTA-specific tools.
 `DESIGN.md` is the specification and the authority. This file exists so the
@@ -13,7 +13,7 @@ a gap to fix (see "Decisions taken" below).
 swift build                     compile
 Scripts/test.sh                 run the suite
 Scripts/ci-local.sh             build + test, what the pre-push hook runs
-Scripts/bundle.sh               build .build/ADIF Editor.app and launch it from there
+Scripts/bundle.sh               build .build/WW8L ADIF Magic.app and launch it from there
 Scripts/bundle.sh release       universal arm64 + x86_64, plus the .dmg — what ships
 MARKETING_VERSION=26.8.16 Scripts/bundle.sh release    stamp a version (CI sets this)
 ```
@@ -57,17 +57,17 @@ Sources/ADIFKit/   ADIFField, ADIFRecord, ADIFDocument, ADIFScanner, ADIFParser,
 Sources/POTAKit/   ParkReference, POTAStamp, POTAFilename
 Sources/QRZKit/    QRZTransport (the seam), QRZSession, QRZCallsign, QRZResponseParser,
                    QRZFieldMapping, QRZLookup, QRZBatch, QRZError
-Sources/ADIFEditor/ main, AppDelegate, MainMenu,
+Sources/ADIFMagic/ main, AppDelegate, MainMenu,
                    Model/{LogDocument, Preferences, Keychain},
                    UI/{LogWindowController, GridViewController, GridClipboard,
                    POTACommands, DedupeCommand, QRZCommand, QRZProgressSheet,
                    PreferencesWindowController, SheetLayout, ParseWarningText,
                    FindBar}
-Support/           Info.plist, ADIFEditor.entitlements,
+Support/           Info.plist, ADIFMagic.entitlements,
                    Icon/{AppIcon-1024.png (the source of truth), AppIcon.svg,
                    build_icon.py (provenance, not a build step)}
 Scripts/           test.sh (the suite), ci-local.sh (the pre-push gate),
-                   bundle.sh (builds, icons and signs ADIF Editor.app)
+                   bundle.sh (builds, icons and signs WW8L ADIF Magic.app)
 .github/workflows/ ci.yml (dormant — PR and manual only), release.yml (tags and manual)
 .githooks/         pre-push — runs ci-local.sh, skips tags and branch deletions
 Tests/             ADIFKitTests (round trip, parser, editing, duplicates, find, replace),
@@ -564,7 +564,7 @@ icons, or branding, and nothing may be named to suggest affiliation with it.
 
 ## Identity
 
-- Bundle identifier: `com.ww8l.adifeditor`
+- Bundle identifier: `com.ww8l.adifmagic`
 - Copyright: Tim Annable, 2026. **GPL-3.0-or-later** (changed from MIT on 2026-08-18,
   owner's ruling, before the repository went public — see DESIGN.md §4). The MIT file was
   a skeleton default nobody had chosen; asked directly, he chose copyleft.
@@ -572,4 +572,11 @@ icons, or branding, and nothing may be named to suggest affiliation with it.
   likes because he owns all of it. Merging an outside contribution ends that unless the
   contributor agrees their work may be relicensed — worth asking in the PR thread, since
   it is the difference between keeping a Mac App Store build possible and not.
-- The app name "ADIF Editor" is intentionally generic (§4).
+- **The app is "WW8L ADIF Magic"** (renamed from "ADIF Editor" on 2026-12-21, owner's
+  ruling, to match WW8L Codeplug Magic). The bundle identifier moved with it, from
+  `com.ww8l.adifeditor` to `com.ww8l.adifmagic`, knowingly: a new identifier is a new app
+  to macOS, so an installed `v26.11.27` is not upgraded but sits beside the new one, and
+  the sandbox container, saved settings and QRZ Keychain item all start fresh. Do not add
+  migration code for that — one re-entry of QRZ credentials was the accepted cost. The
+  name keeps its callsign prefix because "ADIF Magic" alone sits close to "ADIF Master"
+  (§4). The GitHub repository and the local folder are still `adifeditor`.

@@ -1,7 +1,7 @@
 <!--
-  The ADIF Editor manual.
+  The WW8L ADIF Magic manual.
 
-  Rendered to docs/ADIF-Editor-Manual.pdf by Scripts/manual.sh. {{VERSION}} and
+  Rendered to docs/WW8L-ADIF-Magic-Manual.pdf by Scripts/manual.sh. {{VERSION}} and
   {{DATE}} are substituted at render time from the git tag and the day, so this file
   never carries a stale version number.
 
@@ -9,12 +9,12 @@
   changes, retake its shot from that recipe rather than describing the old one.
 -->
 <meta charset="utf-8">
-<title>ADIF Editor Manual</title>
+<title>WW8L ADIF Magic Manual</title>
 <link rel="stylesheet" href="manual.css">
 
 <div class="cover">
     <img src="images/app-icon.png" alt="">
-    <div class="cover-title">ADIF Editor</div>
+    <div class="cover-title">WW8L ADIF Magic</div>
     <p class="cover-sub">A native macOS editor for amateur radio ADIF log files,
         with purpose-built tools for Parks on the Air.</p>
     <div class="cover-rule"></div>
@@ -56,7 +56,7 @@ manual edit: add a column, put the park reference on every row, save it under a
 particular filename. An n-fer — one activation inside several parks at once — needs that
 done once per park, into separate files.</p>
 
-<p>ADIF Editor makes that one command, and around it does the editing a log actually
+<p>WW8L ADIF Magic makes that one command, and around it does the editing a log actually
 needs: correcting a mistyped callsign, trimming the contacts that were not part of the
 activation, removing a QSO logged twice, filling in the name and county you would
 otherwise type by hand.</p>
@@ -87,16 +87,16 @@ never opens a connection at all.</p>
 <section class="chapter">
 <h2><span class="num">2</span>Installing</h2>
 
-<p>ADIF Editor needs <strong>macOS 14 or later</strong>. It is a universal build and runs
+<p>WW8L ADIF Magic needs <strong>macOS 14 or later</strong>. It is a universal build and runs
 natively on both Apple Silicon and Intel.</p>
 
-<p>Download the <code>.dmg</code>, open it, and drag <strong>ADIF Editor</strong> onto
+<p>Download the <code>.dmg</code>, open it, and drag <strong>WW8L ADIF Magic</strong> onto
 the <strong>Applications</strong> shortcut beside it.</p>
 
 <h3>The first launch will be blocked</h3>
 
 <p>It will, and that is expected — it is not a sign that anything is wrong with the
-download. ADIF Editor is ad-hoc signed and <strong>not notarized</strong>. Notarizing
+download. WW8L ADIF Magic is ad-hoc signed and <strong>not notarized</strong>. Notarizing
 requires a paid Apple Developer account, which this project does not have, so macOS
 treats the app as coming from an unidentified developer and refuses to open it the first
 time.</p>
@@ -106,12 +106,12 @@ time.</p>
 <p><strong>1. Open Anyway.</strong> Double-click the app and dismiss the warning. Open
 <strong>System Settings ▸ Privacy &amp; Security</strong>, scroll to
 <strong>Security</strong>, and click <strong>Open Anyway</strong> beside the message
-naming ADIF Editor. Confirm, and authenticate if asked. You do this once.</p>
+naming WW8L ADIF Magic. Confirm, and authenticate if asked. You do this once.</p>
 
 <p><strong>2. Remove the quarantine flag</strong>, if you would rather use the
 Terminal:</p>
 
-<pre>xattr -dr com.apple.quarantine "/Applications/ADIF Editor.app"</pre>
+<pre>xattr -dr com.apple.quarantine "/Applications/WW8L ADIF Magic.app"</pre>
 
 <p><strong>3. Build it from source.</strong> An app you build yourself is not
 quarantined, so none of this applies to it. The repository's <code>README.md</code> has
@@ -131,13 +131,13 @@ the two commands.</p>
 <h2><span class="num">3</span>Opening a log</h2>
 
 <p>Open a log with <kbd>⌘O</kbd>, by dragging it onto the app's icon, or by
-double-clicking an <code>.adi</code> file once ADIF Editor is the app macOS associates
+double-clicking an <code>.adi</code> file once WW8L ADIF Magic is the app macOS associates
 with it. Recently opened logs are under <strong>File ▸ Open Recent</strong>.</p>
 
 <h3>The extension does not matter</h3>
 
 <p>FT8CN writes ADIF content to files named <code>.txt</code>. Other programs use
-<code>.adif</code>, or no extension at all. ADIF Editor judges a file by what is inside
+<code>.adif</code>, or no extension at all. WW8L ADIF Magic judges a file by what is inside
 it and opens what it is given, so there is nothing to rename first. The screenshots in
 this manual are of an FT8CN log named
 <code>FT8CN6469053684847039306.txt</code>, opened exactly as it came off the phone.</p>
@@ -170,7 +170,7 @@ instead it refuses and names the byte offset of the first invalid sequence.</p>
 
 <h3>Why there are so many columns, and why two files differ</h3>
 
-<p>The columns are not a fixed list ADIF Editor decided on — they are the fields your
+<p>The columns are not a fixed list WW8L ADIF Magic decided on — they are the fields your
 logger actually wrote. A file from FT8CN carries different fields from one written by
 WSJT-X, so the two open with different columns, and neither is wrong. Fields the ADIF
 specification has never heard of get a column too, including a logger's private
@@ -371,7 +371,7 @@ app provides.</p>
 
 <h3>Credentials</h3>
 
-<p>Enter your QRZ username and password once, in <strong>ADIF Editor ▸ Settings…</strong>
+<p>Enter your QRZ username and password once, in <strong>WW8L ADIF Magic ▸ Settings…</strong>
 (<kbd>⌘,</kbd>).</p>
 
 <figure class="narrow">
@@ -689,7 +689,7 @@ untouched.</p>
 <section class="chapter">
 <h2><span class="num">13</span>Licence</h2>
 
-<p>ADIF Editor is free software under the <strong>GNU General Public License, version 3
+<p>WW8L ADIF Magic is free software under the <strong>GNU General Public License, version 3
 or later</strong>. You may use, study, modify and share it freely. If you distribute a
 modified version you have to make your source available under the same terms, so that it
 stays open for whoever comes after you.</p>
@@ -703,7 +703,7 @@ terms are in sections 15 to 17 of the licence, which ships with the source.</p>
 endorsed by any other ADIF editing tool.</p>
 
 <p class="colophon">
-    ADIF Editor {{VERSION}} &middot; Copyright © 2026 Tim Annable, WW8L &middot;
+    WW8L ADIF Magic {{VERSION}} &middot; Copyright © 2026 Tim Annable, WW8L &middot;
     GPL-3.0-or-later<br>
     This manual was generated from <code>docs/manual/manual.html</code> on {{DATE}}.
     Screenshots are of {{VERSION}} running on macOS.

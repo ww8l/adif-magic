@@ -36,7 +36,7 @@ public struct QRZCredentials: Equatable, Sendable, CustomStringConvertible {
 public actor QRZSession {
 
     /// QRZ asks clients to identify themselves so they can tell traffic apart.
-    public static let defaultAgent = "ADIFEditor1.0"
+    public static let defaultAgent = "ADIFMagic1.0"
 
     public static let defaultBaseURL = URL(string: "https://xmldata.qrz.com/xml/current/")!
 

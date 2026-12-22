@@ -6,7 +6,7 @@
 # Keep the step list below in sync with ci.yml.
 #
 # The bundle is built too, but into a temporary directory rather than over
-# .build/ADIF Editor.app, which is routinely open and in use on this machine — a pre-push
+# .build/WW8L ADIF Magic.app, which is routinely open and in use on this machine — a pre-push
 # hook is no place to yank an app out from under someone. That objection was why the step
 # was skipped entirely, which left Info.plist, the entitlements and the signature with no
 # local coverage at all: `swift build` is happy with any of them broken, and the only
@@ -37,7 +37,7 @@ Scripts/test.sh
 step "Scripts/bundle.sh + verify-bundle.sh"
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$SCRATCH"' EXIT INT TERM
-BUNDLE_DEST="$SCRATCH/ADIF Editor.app" Scripts/bundle.sh
-Scripts/verify-bundle.sh "$SCRATCH/ADIF Editor.app"
+BUNDLE_DEST="$SCRATCH/WW8L ADIF Magic.app" Scripts/bundle.sh
+Scripts/verify-bundle.sh "$SCRATCH/WW8L ADIF Magic.app"
 
 printf '\n\033[1;32m==> Local CI passed\033[0m (%ss)\n' "$(( $(date +%s) - start ))"

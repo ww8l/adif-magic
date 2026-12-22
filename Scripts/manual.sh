@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Render docs/manual/manual.html to docs/ADIF-Editor-Manual.pdf.
+# Render docs/manual/manual.html to docs/WW8L-ADIF-Magic-Manual.pdf.
 #
 # Why headless Chrome: it is the only HTML-to-PDF engine already on this machine, and
 # adding one would be a new build dependency for a document. Chrome honours @page, and
@@ -18,7 +18,7 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SOURCE="$ROOT/docs/manual"
 STAGE="$ROOT/.build/manual"
-OUT="$ROOT/docs/ADIF-Editor-Manual.pdf"
+OUT="$ROOT/docs/WW8L-ADIF-Magic-Manual.pdf"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 [ -x "$CHROME" ] || {

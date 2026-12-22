@@ -9,7 +9,7 @@ enum MainMenu {
 
     static func build() -> NSMenu {
         let main = NSMenu()
-        main.addItem(submenu(named: "ADIF Editor", items: appMenu()))
+        main.addItem(submenu(named: "WW8L ADIF Magic", items: appMenu()))
         main.addItem(submenu(named: "File", items: fileMenu()))
         main.addItem(submenu(named: "Edit", items: editMenu()))
         main.addItem(submenu(named: "POTA", items: potaMenu()))
@@ -21,16 +21,16 @@ enum MainMenu {
 
     private static func appMenu() -> [NSMenuItem] {
         [
-            item("About ADIF Editor", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("About WW8L ADIF Magic", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
             .separator(),
             item("Settings…", #selector(AppDelegate.showPreferences(_:)), ","),
             .separator(),
-            item("Hide ADIF Editor", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide WW8L ADIF Magic", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h",
                  modifiers: [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))),
             .separator(),
-            item("Quit ADIF Editor", #selector(NSApplication.terminate(_:)), "q")
+            item("Quit WW8L ADIF Magic", #selector(NSApplication.terminate(_:)), "q")
         ]
     }
 

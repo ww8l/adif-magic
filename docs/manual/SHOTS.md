@@ -11,15 +11,15 @@ HTML is missing from `images/`, so a retake is never optional-by-accident.
 
    ```sh
    MARKETING_VERSION=26.8.18 Scripts/bundle.sh
-   open -a ".build/ADIF Editor.app" <log>
+   open -a ".build/WW8L ADIF Magic.app" <log>
    ```
 
 2. **Force light appearance for the app only.** The shots are light-mode because a manual
    full of dark plates prints badly. This changes nothing on the rest of the machine:
 
    ```sh
-   defaults write com.ww8l.adifeditor NSRequiresAquaSystemAppearance -bool YES
-   defaults delete com.ww8l.adifeditor NSRequiresAquaSystemAppearance    # afterwards
+   defaults write com.ww8l.adifmagic NSRequiresAquaSystemAppearance -bool YES
+   defaults delete com.ww8l.adifmagic NSRequiresAquaSystemAppearance    # afterwards
    ```
 
 3. **Size the window to 1000×520 points**, positioned at (200, 200). This is the single
@@ -32,7 +32,7 @@ HTML is missing from `images/`, so a retake is never optional-by-accident.
    The window's frame is autosaved and shared between logs, so put it back afterwards:
 
    ```sh
-   defaults write com.ww8l.adifeditor "NSWindow Frame LogWindow" \
+   defaults write com.ww8l.adifmagic "NSWindow Frame LogWindow" \
        "735 350 1556 878 0 0 3008 1662"
    ```
 

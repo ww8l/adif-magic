@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Structural checks on a built ADIF Editor.app.
+# Structural checks on a built WW8L ADIF Magic.app.
 #
 # `swift build` succeeding says nothing about the bundle: Info.plist, the entitlements
 # and the ad-hoc signature come together only in Scripts/bundle.sh, and a broken one of
@@ -25,7 +25,7 @@
 #                                                       here would be the one-way door
 #                                                       decision 17 refused to open
 #
-# Usage: Scripts/verify-bundle.sh "path/to/ADIF Editor.app"
+# Usage: Scripts/verify-bundle.sh "path/to/WW8L ADIF Magic.app"
 
 set -eu
 
@@ -36,12 +36,12 @@ fail() { printf 'error: %s\n' "$1" >&2; exit 1; }
 plist() { /usr/libexec/PlistBuddy -c "Print $1" "$PLIST" 2>/dev/null || true; }
 
 [ -d "$APP" ] || fail "no bundle at $APP"
-[ -x "$APP/Contents/MacOS/ADIFEditor" ] || fail "the executable is missing or not runnable"
+[ -x "$APP/Contents/MacOS/ADIFMagic" ] || fail "the executable is missing or not runnable"
 [ -f "$PLIST" ] || fail "Info.plist is missing — the app would open no documents (§12)"
 
-[ "$(plist :CFBundleIdentifier)" = "com.ww8l.adifeditor" ] \
-    || fail "bundle identifier is '$(plist :CFBundleIdentifier)', not com.ww8l.adifeditor"
-[ "$(plist :CFBundleExecutable)" = "ADIFEditor" ] \
+[ "$(plist :CFBundleIdentifier)" = "com.ww8l.adifmagic" ] \
+    || fail "bundle identifier is '$(plist :CFBundleIdentifier)', not com.ww8l.adifmagic"
+[ "$(plist :CFBundleExecutable)" = "ADIFMagic" ] \
     || fail "CFBundleExecutable does not name the binary that is here"
 
 # The document types, checked by what they have to contain rather than by counting: the
@@ -49,7 +49,7 @@ plist() { /usr/libexec/PlistBuddy -c "Print $1" "$PLIST" 2>/dev/null || true; }
 # (decision 13) and that file has to open by double-click like any other.
 types="$(plist :CFBundleDocumentTypes)"
 case "$types" in
-    *com.ww8l.adifeditor.adi*) ;;
+    *com.ww8l.adifmagic.adi*) ;;
     *) fail "Info.plist does not claim the .adi document type" ;;
 esac
 case "$types" in
@@ -72,7 +72,7 @@ for key in com.apple.security.app-sandbox \
 do
     case "$entitlements" in
         *"$key"*) ;;
-        *) fail "the signature carries no $key — see Support/ADIFEditor.entitlements" ;;
+        *) fail "the signature carries no $key — see Support/ADIFMagic.entitlements" ;;
     esac
 done
 

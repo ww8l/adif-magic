@@ -11,7 +11,7 @@ enum Preferences {
 
     /// One service name for the app's Keychain items. Matches the bundle identifier
     /// because that is what a user scanning Keychain Access will look for.
-    static let keychainService = "com.ww8l.adifeditor.qrz"
+    static let keychainService = "com.ww8l.adifmagic.qrz"
 
     private enum Key {
         static let qrzUsername = "QRZUsername"

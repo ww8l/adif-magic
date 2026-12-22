@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Build ADIF Editor.app, and for a release build the .dmg that ships it.
+# Build WW8L ADIF Magic.app, and for a release build the .dmg that ships it.
 #
 # Why this script exists: `swift build` produces a bare Mach-O executable, and that is
 # not a Mac app. A document-based app needs an Info.plist to know its document types,
@@ -25,8 +25,8 @@ CONFIGURATION="${1:-debug}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # Overridable so a checking build can go somewhere disposable rather than replacing the
 # bundle that is routinely open on this machine — see Scripts/ci-local.sh.
-APP="${BUNDLE_DEST:-$ROOT/.build/ADIF Editor.app}"
-DMG="$ROOT/.build/ADIF Editor.dmg"
+APP="${BUNDLE_DEST:-$ROOT/.build/WW8L ADIF Magic.app}"
+DMG="$ROOT/.build/WW8L ADIF Magic.dmg"
 
 # §5's minimum. Spelled into the triples below so a release build cannot silently
 # acquire a higher deployment target than the one that was promised.
@@ -45,15 +45,15 @@ build_arch() {
     arch="$1"
     triple="$arch-apple-macosx$DEPLOYMENT_TARGET"
 
-    swift build --configuration release --triple "$triple" --product ADIFEditor >&2
+    swift build --configuration release --triple "$triple" --product ADIFMagic >&2
     swift build --configuration release --triple "$triple" --show-bin-path
 }
 
 echo "Building ($CONFIGURATION)…"
 
 if [ "$CONFIGURATION" = "debug" ]; then
-    swift build --configuration debug --product ADIFEditor
-    BIN="$(swift build --configuration debug --show-bin-path)/ADIFEditor"
+    swift build --configuration debug --product ADIFMagic
+    BIN="$(swift build --configuration debug --show-bin-path)/ADIFMagic"
 else
     # Two single-architecture builds joined with lipo, rather than SwiftPM's
     # `--arch arm64 --arch x86_64`. That flag delegates to xcbuild, which lives inside
@@ -64,8 +64,8 @@ else
     ARM_BIN="$(build_arch arm64)"
     X86_BIN="$(build_arch x86_64)"
 
-    BIN="$ROOT/.build/ADIFEditor-universal"
-    lipo -create -output "$BIN" "$ARM_BIN/ADIFEditor" "$X86_BIN/ADIFEditor"
+    BIN="$ROOT/.build/ADIFMagic-universal"
+    lipo -create -output "$BIN" "$ARM_BIN/ADIFMagic" "$X86_BIN/ADIFMagic"
 fi
 
 echo "Assembling bundle…"
@@ -73,7 +73,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
 # From here until the signature verifies, what is on disk is not an app: a directory
-# named ADIF Editor.app holding no Info.plist, no binary and no signature. Leaving that
+# named WW8L ADIF Magic.app holding no Info.plist, no binary and no signature. Leaving that
 # behind is worse than leaving nothing, because it is at the path the dev loop launches
 # from and `codesign --verify` answers "bundle format unrecognized, invalid, or
 # unsuitable" — a confusing thing to be told when the real problem was a missing PNG.
@@ -140,7 +140,7 @@ rm -rf "$VERIFY"
 [ "$REPRESENTATIONS" -eq 10 ] \
     || { echo "error: AppIcon.icns holds $REPRESENTATIONS of 10 representations" >&2; exit 1; }
 
-cp "$BIN" "$APP/Contents/MacOS/ADIFEditor"
+cp "$BIN" "$APP/Contents/MacOS/ADIFMagic"
 cp "$ROOT/Support/Info.plist" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
@@ -167,7 +167,7 @@ fi
 # each signature covers a Mach-O that no longer exists byte-for-byte inside the fat file.
 echo "Signing…"
 codesign --force --sign - \
-    --entitlements "$ROOT/Support/ADIFEditor.entitlements" \
+    --entitlements "$ROOT/Support/ADIFMagic.entitlements" \
     --timestamp=none \
     "$APP" >/dev/null
 
@@ -197,7 +197,7 @@ ln -s /Applications "$STAGE/Applications"
 
 rm -f "$DMG"
 hdiutil create \
-    -volname "ADIF Editor" \
+    -volname "WW8L ADIF Magic" \
     -srcfolder "$STAGE" \
     -ov -quiet -format UDZO \
     "$DMG"

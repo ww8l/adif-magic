@@ -78,11 +78,11 @@ jobs:
       # that still yields a working app on whichever architecture the runner happens to
       # be — which is exactly how the release path went unnoticed-broken once before.
       - name: Verify the bundle
-        run: Scripts/verify-bundle.sh ".build/ADIF Editor.app"
+        run: Scripts/verify-bundle.sh ".build/WW8L ADIF Magic.app"
 
       - name: Verify both architectures and the signature
         run: |
-          binary=".build/ADIF Editor.app/Contents/MacOS/ADIFEditor"
+          binary=".build/WW8L ADIF Magic.app/Contents/MacOS/ADIFMagic"
           archs="$(lipo -archs "$binary")"
           echo "architectures: $archs"
           for required in arm64 x86_64; do
@@ -91,16 +91,16 @@ jobs:
               *) echo "::error::$required missing from the universal binary"; exit 1 ;;
             esac
           done
-          codesign --verify --strict ".build/ADIF Editor.app"
+          codesign --verify --strict ".build/WW8L ADIF Magic.app"
           echo "shipping version: $(/usr/libexec/PlistBuddy \
             -c 'Print :CFBundleShortVersionString' \
-            ".build/ADIF Editor.app/Contents/Info.plist")"
+            ".build/WW8L ADIF Magic.app/Contents/Info.plist")"
 
       - name: Name the asset
         id: asset
         run: |
-          asset="ADIF-Editor-${{ steps.version.outputs.version }}-universal.dmg"
-          cp ".build/ADIF Editor.dmg" "$asset"
+          asset="WW8L-ADIF-Magic-${{ steps.version.outputs.version }}-universal.dmg"
+          cp ".build/WW8L ADIF Magic.dmg" "$asset"
           echo "path=$asset" >> "$GITHUB_OUTPUT"
           ls -lh "$asset"
 
@@ -108,7 +108,7 @@ jobs:
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
-          name: adif-editor-dry-run
+          name: adif-magic-dry-run
           path: ${{ steps.asset.outputs.path }}
           retention-days: 7
 
@@ -139,16 +139,16 @@ jobs:
 
             To get past it once:
 
-            1. Double-click **ADIF Editor**. macOS blocks it — dismiss the warning.
+            1. Double-click **WW8L ADIF Magic**. macOS blocks it — dismiss the warning.
             2. Open **System Settings › Privacy & Security**.
-            3. In the **Security** section, a message names ADIF Editor as blocked, with
+            3. In the **Security** section, a message names WW8L ADIF Magic as blocked, with
                an **Open Anyway** button. Click it, confirm, and authenticate if asked.
 
             You only do this once. On macOS 14 you can instead control-click the app and
             choose **Open**; that shortcut was removed in macOS 15, which is why the route
             above is the one documented. If you prefer one command:
 
-                xattr -dr com.apple.quarantine "/Applications/ADIF Editor.app"
+                xattr -dr com.apple.quarantine "/Applications/WW8L ADIF Magic.app"
 
             ### Your log files are never modified
 
@@ -158,6 +158,6 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             --draft \
-            --title "ADIF Editor ${{ steps.version.outputs.version }}" \
+            --title "WW8L ADIF Magic ${{ steps.version.outputs.version }}" \
             --notes "$NOTES" \
             "${{ steps.asset.outputs.path }}"

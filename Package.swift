@@ -9,7 +9,7 @@ import PackageDescription
 //
 // No dependencies. Ever. See DESIGN.md §5.
 let package = Package(
-    name: "ADIFEditor",
+    name: "ADIFMagic",
     platforms: [
         .macOS(.v14)
     ],
@@ -17,7 +17,7 @@ let package = Package(
         .library(name: "ADIFKit", targets: ["ADIFKit"]),
         .library(name: "POTAKit", targets: ["POTAKit"]),
         .library(name: "QRZKit", targets: ["QRZKit"]),
-        .executable(name: "ADIFEditor", targets: ["ADIFEditor"])
+        .executable(name: "ADIFMagic", targets: ["ADIFMagic"])
     ],
     targets: [
         .target(
@@ -37,7 +37,7 @@ let package = Package(
             dependencies: ["ADIFKit"]
         ),
         .executableTarget(
-            name: "ADIFEditor",
+            name: "ADIFMagic",
             dependencies: ["ADIFKit", "POTAKit", "QRZKit"]
         ),
         .testTarget(

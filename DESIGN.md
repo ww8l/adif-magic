@@ -1,4 +1,4 @@
-# ADIF Editor — Design Document
+# WW8L ADIF Magic — Design Document
 
 A native macOS editor for amateur radio ADIF log files, with purpose-built tools for
 Parks on the Air (POTA) activation logs.
@@ -53,9 +53,13 @@ its source, its icons, or its branding. Feature parity is fine — copying is no
 
 The ADIF specification itself is public (adif.org). Implement against the spec.
 
-The name "ADIF Editor" is intentionally generic and descriptive. Do not name the app,
-its bundle, its repository, or its documentation in any way that suggests affiliation
-with or derivation from ADIF Master.
+The app is named "WW8L ADIF Magic" (owner's ruling, 2026-12-21), matching the author's
+other project, WW8L Codeplug Magic. It was "ADIF Editor" through `v26.11.27`, a name
+chosen as intentionally generic and descriptive. The rule that chose it still holds: do
+not name the app, its bundle, its repository, or its documentation in any way that
+suggests affiliation with or derivation from ADIF Master. "ADIF Magic" sits close to
+"ADIF Master", which was raised when the rename was decided; the callsign prefix is part
+of the name and is what keeps it distinct, so do not drop it.
 
 License: **GNU GPL v3.0 or later** (owner's ruling, 2026-08-18). This section originally
 read "open source, permissive (MIT unless the owner decides otherwise)", and the MIT file
@@ -160,7 +164,7 @@ it is this list and the tests in §11 — weaker, and knowingly so.
 Four layers, built in this order. Each is independently testable.
 
 ```
-ADIFEditor/
+ADIFMagic/
 ├── ADIFKit/              Pure Swift. No AppKit. No I/O beyond Data in/out.
 │   ├── ADIFParser        Tokenizer + record assembly
 │   ├── ADIFWriter        Serialization
@@ -437,7 +441,7 @@ network-client entitlement never reach the binary and the Keychain stops working
 real command is:
 
 ```
-codesign --force --sign - --entitlements Support/ADIFEditor.entitlements --timestamp=none
+codesign --force --sign - --entitlements Support/ADIFMagic.entitlements --timestamp=none
 ```
 
 Nothing is notarized and nothing will be; there is no paid Apple Developer account and
@@ -457,7 +461,7 @@ xattr -dr com.apple.quarantine /Applications/ADIF\ Editor.app
 Because the project is open source, users who object to running an unsigned binary can
 build it themselves. That is the intended answer to the signing question.
 
-**Bundle identifier:** `com.<callsign>.adifeditor`.
+**Bundle identifier:** `com.<callsign>.adifmagic` (was `.adifeditor` through `v26.11.27`).
 
 ## 13. Milestones
 

@@ -8,7 +8,7 @@ import Foundation
 /// it: without `com.apple.security.network.client` in the entitlements, a sandboxed app
 /// simply cannot open a socket. Decision 17 traded that for the QRZ lookup, and CLAUDE.md
 /// is explicit about what is left — "this list and §11's tests are what remain". Until
-/// now the list existed only as a comment in `Support/ADIFEditor.entitlements`, which is
+/// now the list existed only as a comment in `Support/ADIFMagic.entitlements`, which is
 /// discipline, not a gate: nothing failed if someone added a second destination.
 ///
 /// These read the repository itself, so they hold for the shipped bundle rather than for
@@ -24,7 +24,7 @@ struct NetworkConditionsTests {
         .deletingLastPathComponent()   // repo root
 
     private static func entitlements() throws -> [String: Any] {
-        let url = root.appendingPathComponent("Support/ADIFEditor.entitlements")
+        let url = root.appendingPathComponent("Support/ADIFMagic.entitlements")
         let data = try Data(contentsOf: url)
         let plist = try PropertyListSerialization.propertyList(from: data,
                                                               format: nil)

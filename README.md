@@ -1,4 +1,4 @@
-# ADIF Editor
+# WW8L ADIF Magic
 
 A native macOS editor for amateur radio ADIF log files, with purpose-built tools for
 Parks on the Air (POTA) activation logs.
@@ -16,7 +16,7 @@ Every activation therefore requires the same manual edit: add a column, fill it 
 the park reference on every row, save under a specific filename. Activations from
 multiple parks at once ("n-fers") require that once per park, into separate files.
 
-ADIF Editor makes that one button press — one park or ten, the same command, always
+WW8L ADIF Magic makes that one button press — one park or ten, the same command, always
 writing new files and never touching the log that came off the radio.
 
 Around that it does the editing a log actually needs:
@@ -78,7 +78,12 @@ Xcode install; with Xcode present, plain `swift test` also works.
 Download the latest `.dmg` from the [Releases](../../releases) page. It is a universal
 build — Apple Silicon and Intel — and needs macOS 14 or later.
 
-Open the `.dmg` and drag **ADIF Editor** onto the **Applications** shortcut beside it.
+Open the `.dmg` and drag **WW8L ADIF Magic** onto the **Applications** shortcut beside it.
+
+Through `v26.11.27` the app was called **ADIF Editor**. macOS treats the renamed app as a
+different one, so it installs beside the old copy rather than replacing it — drag ADIF
+Editor to the Trash — and your QRZ username and password need entering once more in
+Settings.
 
 Building from source works too and is described [below](#building-the-app-from-source);
 the only thing it needs is Swift, since the project has no dependencies.
@@ -87,7 +92,7 @@ the only thing it needs is Swift, since the project has no dependencies.
 
 It will. This is expected, and it is not a sign that anything is wrong with the download.
 
-ADIF Editor is **ad-hoc signed and not notarized**. Notarizing requires a paid Apple
+WW8L ADIF Magic is **ad-hoc signed and not notarized**. Notarizing requires a paid Apple
 Developer account, which this project does not have. macOS therefore treats the app as
 coming from an unidentified developer and refuses to open it the first time.
 
@@ -95,9 +100,9 @@ You have three ways past it. Pick one.
 
 **1. Open Anyway** (no Terminal required)
 
-1. Double-click ADIF Editor. macOS blocks it — dismiss the warning.
+1. Double-click WW8L ADIF Magic. macOS blocks it — dismiss the warning.
 2. Open **System Settings › Privacy & Security**.
-3. Scroll to the **Security** section. A message names ADIF Editor as having been
+3. Scroll to the **Security** section. A message names WW8L ADIF Magic as having been
    blocked, with an **Open Anyway** button. Click it.
 4. Confirm, and authenticate if asked.
 
@@ -108,7 +113,7 @@ documented here.
 **2. Remove the quarantine flag** (one command)
 
 ```sh
-xattr -dr com.apple.quarantine "/Applications/ADIF Editor.app"
+xattr -dr com.apple.quarantine "/Applications/WW8L ADIF Magic.app"
 ```
 
 Then open it normally.
