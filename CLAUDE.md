@@ -207,7 +207,7 @@ it does for a real app icon rather than a generic fallback.
 **Open items:**
 
 - **The repo is on GitHub, private, and going public later.**
-  `https://github.com/ww8l/adifeditor`, created 2026-08-16, `main` tracking `origin/main`,
+  `https://github.com/ww8l/adif-magic` (renamed from `adifeditor` on 2026-12-21), created 2026-08-16, `main` tracking `origin/main`,
   everything pushed. The flip to public is the owner's call and his timing; don't run
   `gh repo edit --visibility public` without being asked. See `CLAUDE.local.md` for what
   is still outstanding on it.
@@ -586,4 +586,5 @@ icons, or branding, and nothing may be named to suggest affiliation with it.
   the sandbox container, saved settings and QRZ Keychain item all start fresh. Do not add
   migration code for that — one re-entry of QRZ credentials was the accepted cost. The
   name keeps its callsign prefix because "ADIF Magic" alone sits close to "ADIF Master"
-  (§4). The GitHub repository and the local folder are still `adifeditor`.
+  (§4). The GitHub repository followed, to `ww8l/adif-magic`; the local folder is still
+  `adifeditor`.
