@@ -179,7 +179,8 @@ it does for a real app icon rather than a generic fallback.
   `menu(for:)`. Shipped broken once (greyed out on every column) because the headless
   harness tested the action rather than the click; the harness now synthesizes the
   right-click event.
-- **Actions bills in quota-minutes, and the multiplier is the whole story.** Wall clock
+- **Actions bills in quota-minutes, and the multiplier is the whole story** — for a
+  private repo, which this was until 2026-08-18. Wall clock
   times a runner multiplier: Linux 1x, Windows 2x, **macOS 10x**. Private repos get
   2,000/month; public repos are unmetered on every platform, which is why going public
   makes this entire concern evaporate. Local runs cost nothing ever — GitHub bills for its
@@ -206,26 +207,22 @@ it does for a real app icon rather than a generic fallback.
 
 **Open items:**
 
-- **The repo is on GitHub, private, and going public later.**
-  `https://github.com/ww8l/adif-magic` (renamed from `adifeditor` on 2026-12-21), created 2026-08-16, `main` tracking `origin/main`,
-  everything pushed. The flip to public is the owner's call and his timing; don't run
-  `gh repo edit --visibility public` without being asked. See `CLAUDE.local.md` for what
-  is still outstanding on it.
+- **The repo is public on GitHub**, at `https://github.com/ww8l/adif-magic` (created
+  2026-08-16 as `adifeditor`, public since 2026-08-18, renamed 2026-12-21). `main` tracks
+  `origin/main`. GitHub redirects the old address, but write the new one.
 
-  Private does not restrict anything about building or releasing. A draft release and its
-  `.dmg` are downloadable by the owner either way. Private bites only when handing the
-  `.dmg` to someone else.
+  **History is published too.** A credential committed today is in every clone after it
+  is deleted tomorrow, and with the repo public there is no rewriting it away. The history
+  was scanned before the flip and again on 2026-12-21, clean both times: every
+  `password`/`sessionKey` hit is a parameter name or an invented test value, and the one
+  key-shaped hex string in `QRZFakes.swift` is made up, not captured. If the QRZ fixtures
+  are ever replaced with real captures, scrub the session key *before* committing —
+  afterwards is too late.
 
-  **The history scan is the gate on that flip, and it has not been re-run since
-  2026-08-15.** Private means a leaked credential is still recoverable by rewriting
-  history; public means it is not. So the scan is owed *before* the visibility change, not
-  before the push. Two things follow. First, **history is published too** — a
-  credential committed today is still in the log after it is deleted tomorrow, and
-  rewriting history is far worse than never committing it. The history was scanned on
-  2026-08-15 and is clean: every `password`/`sessionKey` hit is a parameter name, and the
-  one key-shaped hex string in `QRZFakes.swift` is invented, not captured. Re-check before
-  going public, especially if the QRZ fixtures have been replaced with real captures by
-  then.
+  Being public makes Actions minutes free on standard runners, macOS included, so the
+  quota arithmetic above is now history rather than a constraint. CI stays dormant anyway
+  (decision 19): the development machine is the target platform and the pre-push hook is
+  the faster gate. `timeout-minutes` stays too, as a hang detector rather than a cost cap.
 
   Second, the FT8CN fixture is fine to publish. It holds callsigns, four-character grid
   squares, dates, signal reports and FT8CN's own distance comments — no names, addresses
@@ -259,7 +256,7 @@ it does for a real app icon rather than a generic fallback.
   guarantee is stated with its one exception. Its first-launch instructions are correct
   for macOS 15+, which the release notes initially were not. It had claimed "no network
   connections of any kind" for a day after QRZ landed — worth re-reading it whenever a
-  capability changes, since it is the file that goes public first and the easiest one to
+  capability changes, since it is the first file a visitor reads and the easiest one to
   forget. Releases are published now (`v26.11.27` is Latest, 2026-11-27), and its status
   line says so — it had still read "pre-release, under construction" after two releases
   were out.
@@ -567,7 +564,7 @@ icons, or branding, and nothing may be named to suggest affiliation with it.
     nothing will be: no paid Apple Developer account, ad-hoc signing only, with the
     Gatekeeper bypass documented in the README and the release notes. A pleasant
     consequence worth protecting: **there are no secrets in this repo and no reason to add
-    any** — no certificates, no API keys, nothing to leak when it goes public.
+    any** — no certificates, no API keys, nothing to leak now that it is public.
 
 ## Identity
 
