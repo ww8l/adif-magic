@@ -4,6 +4,7 @@
 use crate::state::{App, lock};
 use crate::windows::log_windows;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tauri::{AppHandle, Manager, State};
 
@@ -12,11 +13,25 @@ pub fn start(app: &AppHandle) {
     let script = std::fs::read_to_string(script).expect("the test script");
     let app = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(1500));
-        let window = log_windows(&app).into_iter().next().expect("a window to test");
-        window.eval(&script).expect("the script starts");
-        std::thread::sleep(Duration::from_secs(60));
-        eprintln!("the test script did not finish");
+        let ready = || app.state::<App>().page_asked.load(Ordering::SeqCst);
+        // A web view's first start on a slow machine takes many seconds.
+        for _ in 0..600 {
+            if ready() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        match log_windows(&app).into_iter().next() {
+            Some(window) if ready() => {
+                // For the window to come to the front and the page to draw.
+                std::thread::sleep(Duration::from_millis(1500));
+                window.eval(&script).expect("the script starts");
+                std::thread::sleep(Duration::from_secs(120));
+                eprintln!("the test script did not finish");
+            }
+            Some(_) => eprintln!("there is a window, and its page never loaded"),
+            None => eprintln!("no window appeared"),
+        }
         app.exit(2);
     });
 }

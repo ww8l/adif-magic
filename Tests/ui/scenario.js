@@ -468,7 +468,7 @@
     same("or use a plugin's commands", plugin, "refused");
   } catch (error) {
     failed++;
-    report.push(`FAIL ${error.message}\n       ${document.querySelector("dialog[open] h2")?.textContent ?? "no dialog"}`);
+    report.push(`FAIL ${error.message ?? JSON.stringify(error)}\n       ${document.querySelector("dialog[open] h2")?.textContent ?? "no dialog"} (${document.visibilityState}, ${document.hasFocus() ? "in" : "not in"} front)`);
   }
   report.push(failed ? `${failed} failed` : `All ${report.length} passed`);
   await invoke("test_done", { passed: failed === 0, report: report.join("\n") });

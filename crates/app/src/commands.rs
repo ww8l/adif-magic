@@ -88,6 +88,8 @@ pub struct Screen {
 
 #[tauri::command(async)]
 pub fn screen(window: WebviewWindow, state: Shared) -> Screen {
+    #[cfg(feature = "ui-test")]
+    state.page_asked.store(true, Ordering::SeqCst);
     let recent = lock(&state.settings).recent.iter().map(|path| name_of(path)).collect();
     let log = state.log(window.label()).map(|open| view(&window, open));
     Screen { log, recent, mac: cfg!(target_os = "macos") }

@@ -36,7 +36,8 @@
     await timed("bring them back", () => invoke("menu_action", { id: "undo" }), () => call(0) === "W0");
   } catch (error) {
     passed = false;
-    report.push(`FAIL ${error.message}`);
+    // A covered window is not drawn, which is the first thing to rule out.
+    report.push(`FAIL ${error.message} (${document.visibilityState}, ${document.hasFocus() ? "in" : "not in"} front, scrolled to ${grid.scrollTop} of ${grid.scrollHeight})`);
   }
   await invoke("test_done", { passed, report: report.join("\n") });
 })();

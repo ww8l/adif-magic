@@ -71,6 +71,9 @@ pub struct App {
     /// Files the test script has chosen in place of the system's panels.
     #[cfg(feature = "ui-test")]
     pub picks: Mutex<Vec<PathBuf>>,
+    /// A page has loaded far enough to ask what to show.
+    #[cfg(feature = "ui-test")]
+    pub page_asked: AtomicBool,
 }
 
 impl App {

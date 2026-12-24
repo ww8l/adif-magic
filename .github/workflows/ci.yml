@@ -90,6 +90,7 @@ jobs:
 
       # Last, so that a failure here still leaves packages to try.
       - name: Drive the real window
+        timeout-minutes: 12
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             # A window manager, because without one no window is ever given the keyboard.
