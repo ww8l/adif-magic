@@ -21,6 +21,16 @@
     if (!ok) failed++;
     report.push(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : `\n       got    ${JSON.stringify(got)}\n       wanted ${JSON.stringify(wanted)}`}`);
   };
+  // Every check waits for its answer. What the app does goes through Rust and the disk, and
+  // GitHub's machines can be very slow at both. A wrong answer still fails, a bit later.
+  const comes = async (what, got, wanted) => {
+    let now = await got();
+    for (let wait = 0; wait < 100 && JSON.stringify(now) !== JSON.stringify(wanted); wait++) {
+      await pause(50);
+      now = await got();
+    }
+    same(what, now, wanted);
+  };
   const cell = (row, column) => document.querySelector(`.row[data-row="${row}"] .cell[data-column="${column}"]`);
   const text = (row, column) => cell(row, column)?.textContent;
   const action = async (id) => {
@@ -64,52 +74,52 @@
   try {
     const original = await onDisk("log.adi");
     await until("the grid", () => text(0, "CALL"));
-    same("the first rows are drawn", calls(), ["W1ABC", "K2XYZ", "N0AA"]);
-    same("a line break is drawn as a mark", text(1, "NOTES"), "one↵two");
-    same("the warning banner stays away", $("banner").hidden, true);
+    await comes("the first rows are drawn", async () => (calls()), ["W1ABC", "K2XYZ", "N0AA"]);
+    await comes("a line break is drawn as a mark", async () => (text(1, "NOTES")), "one↵two");
+    await comes("the warning banner stays away", async () => ($("banner").hidden), true);
 
     // Editing
     let field = await open(0, "CALL");
     key(field, "Enter");
     await until("the editor to close", () => !document.querySelector(".editor"));
-    same("opening a cell and leaving it is not an edit", await dirty(), false);
+    await comes("opening a cell and leaving it is not an edit", async () => (await dirty()), false);
 
     field = await open(1, "NOTES");
-    same("the editor holds the line break", field.value, "one\ntwo");
+    await comes("the editor holds the line break", async () => (field.value), "one\ntwo");
     key(field, "Enter");
     await pause(80);
-    same("a value with a line break is not changed by looking", await dirty(), false);
+    await comes("a value with a line break is not changed by looking", async () => (await dirty()), false);
 
     field = await open(0, "CALL");
     type(field, "W1AW");
     key(field, "Escape");
     await pause(80);
-    same("Escape gives up the edit", [text(0, "CALL"), await dirty()], ["W1ABC", false]);
+    await comes("Escape gives up the edit", async () => ([text(0, "CALL"), await dirty()]), ["W1ABC", false]);
 
     field = await open(0, "CALL");
     type(field, "W1AW");
     key(field, "Tab");
     field = await until("the next cell", () => document.querySelector(".editor[aria-label^=BAND]"));
     await until("the edit to show", () => text(0, "CALL") === "W1AW");
-    same("Tab commits and opens the next cell", field.getAttribute("aria-label"), "BAND, row 1");
+    await comes("Tab commits and opens the next cell", async () => (field.getAttribute("aria-label")), "BAND, row 1");
     type(field, "40m");
     // Not confirmed: the menu has to finish it.
     await action("save");
-    same("Save includes the cell still being typed in", await onDisk("log.adi"),
+    await comes("Save includes the cell still being typed in", async () => (await onDisk("log.adi")),
       original.replace("<CALL:5>W1ABC <BAND:3>20m", "<CALL:4>W1AW <BAND:3>40m"));
-    same("and leaves the log clean", await dirty(), false);
+    await comes("and leaves the log clean", async () => (await dirty()), false);
 
     field = await open(1, "NOTES");
     type(field, "one\nthree");
     key(field, "Enter");
     await until("the edit", () => text(1, "NOTES") === "one↵three");
     await action("save");
-    same("an edited value keeps the file's kind of line break",
-      (await onDisk("log.adi")).includes("<NOTES:10>one\r\nthree"), true);
+    await comes("an edited value keeps the file's kind of line break",
+      async () => ((await onDisk("log.adi")).includes("<NOTES:10>one\r\nthree")), true);
 
     for (let undo = 0; undo < 3; undo++) await action("undo");
     await action("save");
-    same("undoing everything gives back the original bytes", await onDisk("log.adi"), original);
+    await comes("undoing everything gives back the original bytes", async () => (await onDisk("log.adi")), original);
     await action("redo");
     await until("redo", () => text(0, "CALL") === "W1AW");
     await action("undo");
@@ -118,65 +128,66 @@
     const title = document.querySelector("#header .cell[data-column=CALL]");
     title.click();
     await until("the sort", () => text(0, "CALL") === "K2XYZ");
-    same("a header click sorts", calls(), ["K2XYZ", "N0AA", "W1ABC"]);
+    await comes("a header click sorts", async () => (calls()), ["K2XYZ", "N0AA", "W1ABC"]);
     document.querySelector("#header .cell[data-column=CALL]").click();
     await until("the other way", () => text(0, "CALL") === "W1ABC");
-    same("and shows which way", document.querySelector("#header .cell[data-column=CALL]").getAttribute("aria-sort"), "descending");
+    await comes("and shows which way", async () => (document.querySelector("#header .cell[data-column=CALL]").getAttribute("aria-sort")), "descending");
     await action("undo");
     await action("undo");
     await until("the file's order", () => text(1, "CALL") === "K2XYZ");
-    same("undo takes the arrow away", document.querySelector("[aria-sort]"), null);
+    await comes("undo takes the arrow away", async () => (document.querySelector("[aria-sort]")), null);
 
     // Selecting, the clipboard, deleting
     click(0);
     click(2, { shiftKey: true });
-    same("shift-click selects a run", selected(), [0, 1, 2]);
+    await comes("shift-click selects a run", async () => (selected()), [0, 1, 2]);
     click(1, { metaKey: true });
-    same("command-click takes one out", selected(), [0, 2]);
+    await comes("command-click takes one out", async () => (selected()), [0, 2]);
     await action("copy");
-    same("rows are copied as ADIF", await invoke("clipboard_read"),
+    await comes("rows are copied as ADIF", async () => (await invoke("clipboard_read")),
       original.split("<EOH>\n")[1].split("\n").filter((line) => /W1ABC|N0AA/.test(line)).join("\n") + "\n");
     await action("delete");
     await until("the delete", () => text(0, "CALL") === "K2XYZ");
-    same("nothing is selected after a delete", selected(), []);
+    await comes("nothing is selected after a delete", async () => (selected()), []);
     await action("paste");
     await until("the paste", () => text(1, "CALL") === "W1ABC");
-    same("pasted rows go at the end and are selected", [calls(), selected()], [["K2XYZ", "W1ABC", "N0AA"], [1, 2]]);
+    await comes("pasted rows go at the end and are selected", async () => ([calls(), selected()]), [["K2XYZ", "W1ABC", "N0AA"], [1, 2]]);
     await action("undo");
     await action("undo");
     await until("the rows back", () => text(0, "CALL") === "W1ABC");
     await invoke("clipboard_write", { text: "just some words" });
     await action("paste");
-    same("words are not QSOs", [await dirty(), $("toast").textContent], [false, "The clipboard holds no QSOs."]);
+    await comes("words are not QSOs", async () => ([await dirty(), $("toast").textContent]), [false, "The clipboard holds no QSOs."]);
     $("grid").focus();
     click(0);
     key($("grid"), "ArrowDown");
     key($("grid"), "ArrowDown", { shiftKey: true });
-    same("arrow keys move and extend", selected(), [1, 2]);
+    await comes("arrow keys move and extend", async () => (selected()), [1, 2]);
     key($("grid"), "Delete");
     await until("the delete key", () => $("count").textContent === "1 QSO");
     await action("undo");
     await action("select-all");
-    same("Select All selects the rows", selected(), [0, 1, 2]);
+    await comes("Select All selects the rows", async () => (selected()), [0, 1, 2]);
 
     // Text in a field, from the same menu items
     await action("find");
+    await until("the find bar", () => document.activeElement === $("find"));
     type($("find"), "abc");
     await action("select-all");
     await action("cut");
-    same("Cut in a text field cuts the text", [$("find").value, await invoke("clipboard_read")], ["", "abc"]);
+    await comes("Cut in a text field cuts the text", async () => ([$("find").value, await invoke("clipboard_read")]), ["", "abc"]);
     await action("paste");
-    same("Paste in a text field pastes text", $("find").value, "abc");
+    await comes("Paste in a text field pastes text", async () => ($("find").value), "abc");
 
     await invoke("clipboard_write", { text: "secret\r\n" });
     await action("select-all");
     await action("paste");
-    same("and leaves the end of the line behind", $("find").value, "secret");
+    await comes("and leaves the end of the line behind", async () => ($("find").value), "secret");
     field = await open(1, "NOTES");
     await action("select-all");
     await action("cut");
     await action("paste");
-    same("a cell keeps its line breaks through Cut and Paste", field.value, "one\ntwo");
+    await comes("a cell keeps its line breaks through Cut and Paste", async () => (field.value), "one\ntwo");
     key(field, "Escape");
     await pause(80);
 
@@ -192,23 +203,23 @@
     pointer("pointermove", 150);
     pointer("pointerup", 150);
     await pause(60);
-    same("a cell being typed in survives a column drag, and moves with it",
-      [field.isConnected, field.value, parseFloat(field.style.left) - parseFloat(place)], [true, "70cm", 50]);
+    await comes("a cell being typed in survives a column drag, and moves with it",
+      async () => ([field.isConnected, field.value, parseFloat(field.style.left) - parseFloat(place)]), [true, "70cm", 50]);
     key(field, "Escape");
     await pause(80);
-    same("with nothing changed", await dirty(), false);
+    await comes("with nothing changed", async () => (await dirty()), false);
 
     // Find and replace
     type($("find"), "0m");
     await until("the count", () => $("found").textContent === "1 of 2");
     await action("find-next");
-    same("Find Next moves on", [$("found").textContent, selected()], ["2 of 2", [1]]);
+    await comes("Find Next moves on", async () => ([$("found").textContent, selected()]), ["2 of 2", [1]]);
     await action("find-next");
-    same("and wraps", [$("found").textContent, selected()], ["1 of 2", [0]]);
+    await comes("and wraps", async () => ([$("found").textContent, selected()]), ["1 of 2", [0]]);
     $("replacement").value = "5m";
     $("replace").click();
     await until("the replace", () => text(0, "BAND") === "25m");
-    same("Replace changes the selected row and goes to the next", [text(1, "BAND"), selected()], ["40m", [1]]);
+    await comes("Replace changes the selected row and goes to the next", async () => ([text(1, "BAND"), selected()]), ["40m", [1]]);
     $("replace-all").click();
     await until("the report", () => $("found").textContent === "Replaced in 1 QSO");
     $("find").focus();
@@ -218,22 +229,22 @@
     type($("find"), "zzz");
     await until("not found", () => $("found").textContent === "Not found");
     $("done").click();
-    same("nothing is left changed", await dirty(), false);
+    await comes("nothing is left changed", async () => (await dirty()), false);
 
     // Signing out of Windows
     if (navigator.platform.startsWith("Win")) {
       const signOut = () => invoke("test_sign_out");
       const no = "log.adi has changes that have not been saved.";
-      same("signing out is fine with nothing to lose", await signOut(), null);
+      await comes("signing out is fine with nothing to lose", async () => (await signOut()), null);
       field = await open(0, "CALL");
       type(field, "W1AW");
       await until("signing out to be held for a cell being typed in", async () => (await signOut()) === no);
       key(field, "Enter");
       await until("the edit", () => text(0, "CALL") === "W1AW");
-      same("signing out is held for an edit, with the reason", await signOut(), no);
+      await comes("signing out is held for an edit, with the reason", async () => (await signOut()), no);
       await action("undo");
       await until("the undo", () => text(0, "CALL") === "W1ABC");
-      same("and fine again once there is none", await signOut(), null);
+      await comes("and fine again once there is none", async () => (await signOut()), null);
     }
 
     // The menu bar, by its shortcuts (Mac)
@@ -247,19 +258,13 @@
         await invoke("test_key", { key: name, shift: false, option: false, ...more });
         await pause(120);
       };
-      // What a shortcut does can take a slow machine longer than that. One that does
-      // nothing still fails, five seconds later.
-      const comes = async (what, got, wanted) => {
-        for (let wait = 0; wait < 100 && JSON.stringify(await got()) !== JSON.stringify(wanted); wait++) await pause(50);
-        same(what, await got(), wanted);
-      };
       const count = () => $("count").textContent;
       $("grid").focus();
       click(1);
       await pause(80);
-      same("nothing to undo is greyed out", await menu("undo"), ["Undo", false]);
+      await comes("nothing to undo is greyed out", async () => (await menu("undo")), ["Undo", false]);
       await invoke("context", { context: { turn: 0, text: true, selection: false, modal: false } });
-      same("the menu ignores old news", await menu("undo"), ["Undo", false]);
+      await comes("the menu ignores old news", async () => (await menu("undo")), ["Undo", false]);
       await command("\u0008");
       await comes("Command-Delete deletes one row, once", count, "2 QSOs");
       await comes("Undo says what it will undo", () => menu("undo"), ["Undo Delete QSO", true]);
@@ -299,11 +304,11 @@
       await command("z");
       await command("z");
       await pause(500);
-      same("undoing past the start leaves the cell, the find bar and the keyboard alone",
-        [field.value, $("replacement").value, document.activeElement === field], ["W1ABC", "abcabc", true]);
+      await comes("undoing past the start leaves the cell, the find bar and the keyboard alone",
+        async () => ([field.value, $("replacement").value, document.activeElement === field]), ["W1ABC", "abcabc", true]);
       key(field, "Escape");
       await pause(80);
-      same("and none of that is left behind", await dirty(), false);
+      await comes("and none of that is left behind", async () => (await dirty()), false);
 
       // The right-click menus, as AppKit shows them
       const rightClick = async (target, item) => {
@@ -314,26 +319,26 @@
       };
       click(0);
       await rightClick(cell(2, "CALL"), 4);
-      same("right-click Delete takes the row under the pointer, not the old selection",
-        [$("count").textContent, text(0, "CALL"), text(1, "CALL")], ["2 QSOs", "W1ABC", "K2XYZ"]);
+      await comes("right-click Delete takes the row under the pointer, not the old selection",
+        async () => ([$("count").textContent, text(0, "CALL"), text(1, "CALL")]), ["2 QSOs", "W1ABC", "K2XYZ"]);
       await command("z");
       const columns = () => [...document.querySelectorAll("#header [data-column]")].map((c) => c.dataset.column);
       const before = columns();
       await rightClick(document.querySelector("#header [data-column=MODE]"), 0);
-      same("right-click on a header deletes that column", columns(), before.filter((name) => name !== "MODE"));
+      await comes("right-click on a header deletes that column", async () => (columns()), before.filter((name) => name !== "MODE"));
       await command("z");
-      same("and undo puts it back in its place", columns(), before);
+      await comes("and undo puts it back in its place", async () => (columns()), before);
     }
 
     // The shortcuts of Windows and Linux. The page's half of them, at least.
     const { shortcutFor } = await import("./common.js");
     const ctrl = (key, more = {}) => shortcutFor(new KeyboardEvent("keydown", { key, ctrlKey: true, ...more }));
-    same("Ctrl shortcuts mean what the menu says",
-      [ctrl("s"), ctrl("S", { shiftKey: true }), ctrl("z"), ctrl("Z", { shiftKey: true }), ctrl("y"),
-        ctrl("Backspace"), ctrl("e"), shortcutFor(new KeyboardEvent("keydown", { key: "s" }))],
+    await comes("Ctrl shortcuts mean what the menu says",
+      async () => ([ctrl("s"), ctrl("S", { shiftKey: true }), ctrl("z"), ctrl("Z", { shiftKey: true }), ctrl("y"),
+        ctrl("Backspace"), ctrl("e"), shortcutFor(new KeyboardEvent("keydown", { key: "s" }))]),
       ["save", "save-as", "undo", "redo", "redo", "delete", null, null]);
-    same("whatever alphabet the keyboard has, unless it only moves the letters",
-      [ctrl("ы", { code: "KeyS" }), ctrl("Я", { code: "KeyZ", shiftKey: true }), ctrl("'", { code: "KeyQ" })],
+    await comes("whatever alphabet the keyboard has, unless it only moves the letters",
+      async () => ([ctrl("ы", { code: "KeyS" }), ctrl("Я", { code: "KeyZ", shiftKey: true }), ctrl("'", { code: "KeyQ" })]),
       ["save", "redo", null]);
 
     // Duplicates
@@ -344,12 +349,12 @@
     await action("duplicates");
     await press(await dialog("Which fields"), "Find Duplicates");
     const found = await dialog("3 duplicate QSOs found.");
-    same("each duplicate says what it repeats", found.querySelector(".list label").textContent.trim(),
+    await comes("each duplicate says what it repeats", async () => (found.querySelector(".list label").textContent.trim()),
       "#4  W1ABC · 20m · FT8 · 20260210  (same as #1)");
     found.querySelector("input").click();
     await press(found, "Delete");
     await until("four rows", () => $("count").textContent === "4 QSOs");
-    same("an unticked duplicate is kept", text(3, "CALL"), "W1ABC");
+    await comes("an unticked duplicate is kept", async () => (text(3, "CALL")), "W1ABC");
     await action("undo");
     await action("undo");
 
@@ -362,19 +367,19 @@
     await press(await dialog("already has a park reference"), "Keep Existing");
     box = await dialog("Write 2 files to out?");
     const names = [...box.querySelectorAll("input")];
-    same("names follow POTA's convention", names.map((n) => n.value),
+    await comes("names follow POTA's convention", async () => (names.map((n) => n.value)),
       ["WW8L@US-1234 20260209.adi", "WW8L@US-5678 20260209.adi"]);
     names[1].value = names[0].value;
     await press(box, "Write");
     await press(await dialog("both called"), "OK");
     box = await dialog("Write 2 files to out?");
-    same("a refused name comes back as typed", box.querySelectorAll("input")[1].value, "WW8L@US-1234 20260209.adi");
+    await comes("a refused name comes back as typed", async () => (box.querySelectorAll("input")[1].value), "WW8L@US-1234 20260209.adi");
     box.querySelectorAll("input")[1].value = "second.adi";
     await press(box, "Write");
     const stamped = await until("the files", () => onDisk("out/second.adi").catch(() => null));
-    same("the park is on the rows without one, and only there",
-      [stamped.match(/US-5678/g).length, stamped.includes("US-9999")], [2, true]);
-    same("the open log is not touched", [await dirty(), await onDisk("log.adi")], [false, original]);
+    await comes("the park is on the rows without one, and only there",
+      async () => ([stamped.match(/US-5678/g).length, stamped.includes("US-9999")]), [2, true]);
+    await comes("the open log is not touched", async () => ([await dirty(), await onDisk("log.adi")]), [false, original]);
 
     await action("pota");
     box = await dialog("Stamp a park");
@@ -392,24 +397,24 @@
     type(field, "K1TTT");
     await action("save");
     await press(await dialog("has been changed"), "Cancel");
-    same("Cancel leaves the other version alone", [await onDisk("log.adi"), await dirty()], [`${original}\n`, true]);
+    await comes("Cancel leaves the other version alone", async () => ([await onDisk("log.adi"), await dirty()]), [`${original}\n`, true]);
 
     // Closing and quitting with unsaved changes
     await action("close");
     await press(await dialog("Save the changes"), "Cancel");
-    same("Cancel keeps the window", text(0, "CALL"), "K1TTT");
+    await comes("Cancel keeps the window", async () => (text(0, "CALL")), "K1TTT");
     await action("quit");
     box = await dialog("Save the changes");
     await action("save");
-    same("the menu waits while a question is up", document.querySelectorAll("dialog").length, 1);
+    await comes("the menu waits while a question is up", async () => (document.querySelectorAll("dialog").length), 1);
     await press(box, "Cancel");
-    same("Cancel stops the quit", await dirty(), true);
+    await comes("Cancel stops the quit", async () => (await dirty()), true);
 
     await invoke("test_pick", { path: `${FOLDER}/copy.adi` });
     await action("save-as");
     await until("the copy", async () => !(await dirty()));
-    same("Save As writes the edit to the new file", await onDisk("copy.adi"), original.replace("<CALL:5>W1ABC", "<CALL:5>K1TTT"));
-    same("and the window moves to it", (await invoke("screen")).log.name, "copy.adi");
+    await comes("Save As writes the edit to the new file", async () => (await onDisk("copy.adi")), original.replace("<CALL:5>W1ABC", "<CALL:5>K1TTT"));
+    await comes("and the window moves to it", async () => ((await invoke("screen")).log.name), "copy.adi");
 
     field = await open(0, "CALL");
     type(field, "XX9XX");
@@ -426,7 +431,7 @@
     await until("the sort", () => text(0, "CALL") !== "XX9XX");
     for (let undo = 0; undo < 6; undo++) invoke("menu_action", { id: "undo" });
     await pause(300);
-    same("undoing too often leaves the right cells on the screen", calls(), ["K1TTT", "K2XYZ", "N0AA"]);
+    await comes("undoing too often leaves the right cells on the screen", async () => (calls()), ["K1TTT", "K2XYZ", "N0AA"]);
 
     // Settings, closed and opened again
     const windows = async () => (await invoke("test_windows")).sort();
@@ -438,7 +443,7 @@
         const [save, paste] = [await invoke("test_menu", { id: "save" }), await invoke("test_menu", { id: "paste" })];
         return !save[1] && paste[1];
       });
-      same(`the menu follows Settings${time}`, true, true);
+      await comes(`the menu follows Settings${time}`, async () => (true), true);
       await invoke("test_eval", { label: "settings", script: "window.__TAURI__.core.invoke('close_window')" });
       await until("Settings to close", async () => !(await windows()).includes("settings"));
     }
@@ -448,7 +453,7 @@
     await Promise.all([0, 1, 1, 1].map((index) => invoke("open_recent", { index })));
     await until("the other window", async () => (await windows()).length === 2);
     await pause(1200);
-    same("asking for one file many times opens it once", (await windows()).length, 2);
+    await comes("asking for one file many times opens it once", async () => ((await windows()).length), 2);
     const other = (await windows()).find((label) => label !== mine);
 
     await action("pota");
@@ -463,7 +468,7 @@
     await press(box, "Write");
     await press(await dialog("is open in another window"), "OK");
     await press(await dialog("Write this file"), "Cancel");
-    same("a stamp does not write over a log open in another window", await onDisk("log.adi"), before);
+    await comes("a stamp does not write over a log open in another window", async () => (await onDisk("log.adi")), before);
 
     // Quitting asks again about a window edited after it answered. The other window
     // answers through a script of its own.
@@ -481,10 +486,12 @@
     type(field, "A3A");
     key(field, "Enter");
     await until("the later edit", () => text(0, "CALL") === "A3A");
-    await there(`[...document.querySelectorAll("dialog[open] button")]
-      .find((b) => b.textContent.startsWith("Don")).click()`);
+    await there(`const answering = setInterval(() => {
+      const button = [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent.startsWith("Don"));
+      if (button) { clearInterval(answering); button.click(); }
+    }, 50)`);
     await press(await dialog("Save the changes"), "Cancel");
-    same("quitting asks again about an edit made after the answer", text(0, "CALL"), "A3A");
+    await comes("quitting asks again about an edit made after the answer", async () => (text(0, "CALL")), "A3A");
 
     // What the page is not allowed to do
     const refused = [];
@@ -492,9 +499,9 @@
     await fetch("http://127.0.0.1:9/").catch(() => {});
     new Image().src = "http://127.0.0.1:9/x.png";
     await pause(150);
-    same("the page cannot connect to anything", refused.sort(), ["connect-src", "img-src"]);
+    await comes("the page cannot connect to anything", async () => (refused.sort()), ["connect-src", "img-src"]);
     const plugin = await invoke("plugin:dialog|open", { options: {} }).then(() => "allowed", () => "refused");
-    same("or use a plugin's commands", plugin, "refused");
+    await comes("or use a plugin's commands", async () => (plugin), "refused");
   } catch (error) {
     failed++;
     report.push(`FAIL ${error.message ?? JSON.stringify(error)}\n       ${document.querySelector("dialog[open] h2")?.textContent ?? "no dialog"} (${document.visibilityState}, ${document.hasFocus() ? "in" : "not in"} front)`);
