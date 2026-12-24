@@ -2,6 +2,10 @@ name: CI
 
 # Deliberately dormant. Nothing here fires on a push to main.
 #
+# The `core` job came with the move to three systems (decision 20). The rest of this
+# comment is about the macOS job, and was written when the app and the repository were
+# macOS-only and private; the repository is public now, so none of this is billed.
+#
 # Actions bills in quota-minutes — wall-clock times a runner multiplier — and macOS is
 # the 10x tier. This project is macOS-only, so unlike a cross-platform repo there is no
 # cheap runner leg to fall back on: every hosted run is a 10x run. What makes that
@@ -34,6 +38,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The Rust core on the three systems it has to work on (decision 20). Windows is the
+  # one that earns it: paths, filenames and checked-out line endings all differ there.
+  core:
+    name: Core (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --locked
+
   build-and-test:
     name: macOS
     runs-on: macos-latest

@@ -28,11 +28,19 @@ step() { printf '\n\033[1;34m==>\033[0m \033[1m%s\033[0m\n' "$1"; }
 
 start=$(date +%s)
 
+step "Rust core: format, lint, test"
+cargo fmt --check
+cargo clippy --locked --all-targets --quiet -- -D warnings
+cargo test --locked --quiet
+
 step "swift build"
 swift build
 
 step "Scripts/test.sh"
 Scripts/test.sh
+
+step "Scripts/parity.sh"
+Scripts/parity.sh
 
 step "Scripts/bundle.sh + verify-bundle.sh"
 SCRATCH="$(mktemp -d)"
