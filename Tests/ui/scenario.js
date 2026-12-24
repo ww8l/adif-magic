@@ -168,6 +168,36 @@
     await action("paste");
     same("Paste in a text field pastes text", $("find").value, "abc");
 
+    await invoke("clipboard_write", { text: "secret\r\n" });
+    await action("select-all");
+    await action("paste");
+    same("and leaves the end of the line behind", $("find").value, "secret");
+    field = await open(1, "NOTES");
+    await action("select-all");
+    await action("cut");
+    await action("paste");
+    same("a cell keeps its line breaks through Cut and Paste", field.value, "one\ntwo");
+    key(field, "Escape");
+    await pause(80);
+
+    // Dragging a column while a cell is open
+    field = await open(0, "BAND");
+    type(field, "70cm");
+    const grip = document.querySelector("#header .cell[data-column=CALL] .grip");
+    // The header captures the pointer, so everything after the press goes to it.
+    const pointer = (name, x) => (name === "pointerdown" ? grip : $("header")).dispatchEvent(
+      new PointerEvent(name, { bubbles: true, cancelable: true, button: 0, clientX: x }));
+    const place = field.style.left;
+    pointer("pointerdown", 100);
+    pointer("pointermove", 150);
+    pointer("pointerup", 150);
+    await pause(60);
+    same("a cell being typed in survives a column drag, and moves with it",
+      [field.isConnected, field.value, parseFloat(field.style.left) - parseFloat(place)], [true, "70cm", 50]);
+    key(field, "Escape");
+    await pause(80);
+    same("with nothing changed", await dirty(), false);
+
     // Find and replace
     type($("find"), "0m");
     await until("the count", () => $("found").textContent === "1 of 2");
@@ -273,6 +303,9 @@
       [ctrl("s"), ctrl("S", { shiftKey: true }), ctrl("z"), ctrl("Z", { shiftKey: true }), ctrl("y"),
         ctrl("Backspace"), ctrl("e"), shortcutFor(new KeyboardEvent("keydown", { key: "s" }))],
       ["save", "save-as", "undo", "redo", "redo", "delete", null, null]);
+    same("whatever alphabet the keyboard has, unless it only moves the letters",
+      [ctrl("ы", { code: "KeyS" }), ctrl("Я", { code: "KeyZ", shiftKey: true }), ctrl("'", { code: "KeyQ" })],
+      ["save", "redo", null]);
 
     // Duplicates
     await action("select-all");
@@ -354,6 +387,75 @@
     await action("revert");
     await press(await dialog("Go back to"), "Revert");
     await until("the revert", () => text(0, "CALL") === "K1TTT");
+
+    // An undo with nothing left to undo, before the last one's cells have come
+    field = await open(0, "CALL");
+    type(field, "XX9XX");
+    key(field, "Enter");
+    await until("the edit", () => text(0, "CALL") === "XX9XX");
+    document.querySelector("#header .cell[data-column=CALL]").click();
+    await until("the sort", () => text(0, "CALL") !== "XX9XX");
+    for (let undo = 0; undo < 6; undo++) invoke("menu_action", { id: "undo" });
+    await pause(300);
+    same("undoing too often leaves the right cells on the screen", calls(), ["K1TTT", "K2XYZ", "N0AA"]);
+
+    // Settings, closed and opened again
+    const windows = async () => (await invoke("test_windows")).sort();
+    for (const time of ["", " a second time"]) {
+      await action("settings");
+      await until("the Settings window", async () => (await windows()).includes("settings"));
+      await until(`Settings to own the menu${time}`, async () => {
+        await invoke("test_eval", { label: "settings", script: "document.getElementById('password')?.focus()" });
+        const [save, paste] = [await invoke("test_menu", { id: "save" }), await invoke("test_menu", { id: "paste" })];
+        return !save[1] && paste[1];
+      });
+      same(`the menu follows Settings${time}`, true, true);
+      await invoke("test_eval", { label: "settings", script: "window.__TAURI__.core.invoke('close_window')" });
+      await until("Settings to close", async () => !(await windows()).includes("settings"));
+    }
+
+    // Two windows
+    const mine = (await windows())[0];
+    await Promise.all([0, 1, 1, 1].map((index) => invoke("open_recent", { index })));
+    await until("the other window", async () => (await windows()).length === 2);
+    await pause(1200);
+    same("asking for one file many times opens it once", (await windows()).length, 2);
+    const other = (await windows()).find((label) => label !== mine);
+
+    await action("pota");
+    box = await dialog("Stamp a park");
+    type(box.querySelector("input"), "US-1234");
+    await invoke("test_pick", { path: FOLDER });
+    await press(box, "Continue");
+    await press(await dialog("already has a park reference"), "Keep Existing");
+    box = await dialog("Write this file");
+    box.querySelector("input").value = "log.adi";
+    const before = await onDisk("log.adi");
+    await press(box, "Write");
+    await press(await dialog("is open in another window"), "OK");
+    await press(await dialog("Write this file"), "Cancel");
+    same("a stamp does not write over a log open in another window", await onDisk("log.adi"), before);
+
+    // Quitting asks again about a window edited after it answered. The other window
+    // answers through a script of its own.
+    const there = (script) => invoke("test_eval", { label: other, script });
+    await there(`window.__TAURI__.core.invoke("set_value",
+      { row: 0, column: "CALL", value: "A1A", revision: 0 }).then(() => location.reload())`);
+    await pause(800);
+    field = await open(0, "CALL");
+    type(field, "A2A");
+    key(field, "Enter");
+    await until("the edit", () => text(0, "CALL") === "A2A");
+    await action("quit");
+    await press(await dialog("Save the changes"), "Don’t Save");
+    field = await open(0, "CALL");
+    type(field, "A3A");
+    key(field, "Enter");
+    await until("the later edit", () => text(0, "CALL") === "A3A");
+    await there(`[...document.querySelectorAll("dialog[open] button")]
+      .find((b) => b.textContent.startsWith("Don")).click()`);
+    await press(await dialog("Save the changes"), "Cancel");
+    same("quitting asks again about an edit made after the answer", text(0, "CALL"), "A3A");
 
     // What the page is not allowed to do
     const refused = [];

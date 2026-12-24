@@ -37,6 +37,8 @@ export const focusGrid = () => grid.focus({ preventScroll: true });
 export async function show(next, { row = null, keepSelection = true } = {}) {
   const columnsChanged = !view || next.columns.join("\n") !== view.columns.join("\n");
   view = next;
+  // Answers on their way are for the old view and will be dropped, so ask again.
+  waiting = new Map();
   if (row === null) {
     if (pages.size) stale = pages;
     pages = new Map();
@@ -102,7 +104,8 @@ function place(cell, left, width) {
 }
 
 function layOut() {
-  const { number, columns, total } = edges();
+  const layout = edges();
+  const { number, columns, total } = layout;
   header.style.width = body.style.width = `${total}px`;
   body.style.height = `${view.rows * ROW}px`;
   grid.setAttribute("aria-rowcount", view.rows + 1);
@@ -119,8 +122,19 @@ function layOut() {
     cell.append(make("div", { className: "grip" }));
     header.append(place(cell, left, width));
   });
-  for (const row of drawn.values()) row.remove();
-  drawn = new Map();
+  for (const [row, element] of drawn) {
+    if (editing?.row === row) continue;
+    element.remove();
+    drawn.delete(row);
+  }
+  // A column can be dragged while a cell is being typed in. Its row stays, or the text
+  // would go with it.
+  const at = editing && columns.find(({ name }) => name === editing.name);
+  if (at && drawn.has(editing.row)) {
+    drawn.get(editing.row).style.width = `${total}px`;
+    place(editing.field, at.left, at.width);
+    fill(editing.row, layout);
+  }
   draw();
 }
 
@@ -182,13 +196,14 @@ function fill(row, layout) {
   element.prepend(...parts);
 }
 
-const waiting = new Map();
+let waiting = new Map();
 
 function fetchPage(page) {
   if (pages.has(page)) return Promise.resolve();
   const key = `${view.revision}/${page}`;
   if (!waiting.has(key)) {
     const asked = view;
+    const mine = waiting;
     const start = page * PAGE;
     waiting.set(key, invoke("rows", { start, end: start + PAGE })
       .then((answer) => {
@@ -200,7 +215,7 @@ function fetchPage(page) {
         for (let row = start; row < start + PAGE; row++) fill(row, layout);
       })
       .catch(on.error)
-      .finally(() => waiting.delete(key)));
+      .finally(() => mine.delete(key)));
   }
   return waiting.get(key);
 }

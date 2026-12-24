@@ -5,7 +5,7 @@ use crate::state::{App, lock};
 use crate::windows::log_windows;
 use std::path::PathBuf;
 use std::time::Duration;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 pub fn start(app: &AppHandle) {
     let Some(script) = std::env::var_os("ADIFMAGIC_UI_TEST") else { return };
@@ -147,6 +147,18 @@ pub fn test_popup(item: isize) {
             std::mem::forget(watcher);
         }
     });
+}
+
+/// Every window's label.
+#[tauri::command(async)]
+pub fn test_windows(app: AppHandle) -> Vec<String> {
+    app.webview_windows().into_keys().collect()
+}
+
+/// Runs a script in another window.
+#[tauri::command(async)]
+pub fn test_eval(app: AppHandle, label: String, script: String) {
+    app.get_webview_window(&label).expect("a window of that name").eval(script).unwrap();
 }
 
 /// What a menu item says, and whether it can be chosen.

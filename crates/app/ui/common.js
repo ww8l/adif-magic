@@ -99,8 +99,11 @@ export async function editText(id) {
     await invoke("clipboard_write", { text: selected });
     if (id === "cut" && textField() === field) document.execCommand("delete");
   } else if (id === "paste") {
-    // One line, as the fields are.
-    const text = (await invoke("clipboard_read")).replace(/\s*[\r\n]+\s*/g, " ");
+    // Without the line break that so often comes along at the end, which would be an
+    // unseen part of a password. Only a cell can hold the ones in between.
+    const copied = (await invoke("clipboard_read")).replace(/^[\r\n]+|[\r\n]+$/g, "");
+    const text = field.matches("textarea")
+      ? copied.replace(/\r\n?/g, "\n") : copied.replace(/\s*[\r\n]+\s*/g, " ");
     if (text && textField() === field) document.execCommand("insertText", false, text);
   }
 }
@@ -149,7 +152,8 @@ function stepText(field, id) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-let turn = 0;
+// From the clock, so that a page opened again under the same name goes on counting up.
+let turn = Date.now();
 /** Tells the menu bar what can be done now. Numbered, because these can overtake. */
 export function tellMenu(selection = false) {
   turn += 1;
@@ -171,7 +175,16 @@ const KEYS = {
 export function shortcutFor(event) {
   if (!event.ctrlKey || event.metaKey) return null;
   const keys = `${event.altKey ? "alt+" : ""}${event.shiftKey ? "shift+" : ""}`;
-  return KEYS[keys + event.key.toLowerCase()] ?? null;
+  return KEYS[keys + letter(event)] ?? null;
+}
+
+/**
+ * The key's letter, or the one printed there on a Latin keyboard when the layout in use
+ * has its own alphabet. A layout that only moves the Latin letters is taken at its word.
+ */
+function letter({ key, code }) {
+  const own = key.length === 1 && key.charCodeAt(0) > 127;
+  return (own && code.match(/^Key([A-Z])$/)?.[1] || key).toLowerCase();
 }
 
 const RUST_DOES = new Set(["open", "close", "settings", "quit"]);

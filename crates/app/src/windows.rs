@@ -7,6 +7,7 @@ use crate::settings::Frame;
 use crate::state::{App, OpenLog, Problem, Stamp, lock};
 use crate::wording::name_of;
 use adifmagic_core::log::Log;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -34,6 +35,8 @@ fn builder<'a>(
         // The page never goes anywhere, and neither does a link in it (§6.5).
         .on_navigation(is_ours)
         .on_new_window(|_, _| NewWindowResponse::Deny)
+        // Windows: F5 would reload the page, and a cell being typed in would be lost.
+        .browser_accelerator_keys(false)
 }
 
 /// Opens a window on the welcome screen, or on whatever `opening` puts in it.
@@ -46,7 +49,10 @@ fn new_window(app: &AppHandle, opening: Option<OpenLog>) -> tauri::Result<Webvie
     }
 
     let taken: Vec<(f64, f64)> = log_windows(app).iter().filter_map(place).collect();
-    let mut frame = lock(&state.frame).filter(|frame| is_visible(app, frame));
+    // Copied out first: `is_visible` waits for the main thread, which takes this lock
+    // whenever a window moves.
+    let saved = *lock(&state.frame);
+    let mut frame = saved.filter(|frame| is_visible(app, frame));
     if let Some(frame) = &mut frame {
         while taken.iter().any(|(x, y)| (x - frame.x).abs() < 8.0 && (y - frame.y).abs() < 8.0) {
             frame.x += 24.0;
@@ -144,6 +150,10 @@ pub fn window_showing(app: &AppHandle, path: &Path) -> Option<WebviewWindow> {
 }
 
 fn open(app: &AppHandle, path: &Path) -> Result<(), Problem> {
+    let state = app.state::<App>();
+    // One at a time, from the question whether it is open to the window that shows it. A
+    // double-click asks twice, and both would find that it is not.
+    let _turn = lock(&state.opening);
     if let Some(window) = window_showing(app, path) {
         let _ = window.unminimize();
         let _ = window.set_focus();
@@ -152,12 +162,12 @@ fn open(app: &AppHandle, path: &Path) -> Result<(), Problem> {
     let opened = read(path)?;
     remember(app, &opened.path);
 
-    let state = app.state::<App>();
     let empty = log_windows(app).into_iter().find(|w| state.log(w.label()).is_none());
     match empty {
         Some(window) => {
             lock(&state.logs).insert(window.label().into(), opened);
             show_title(&window);
+            let _ = window.unminimize();
             let _ = window.set_focus();
             let _ = app.emit_to(window.label(), "opened", ());
         }
@@ -184,6 +194,11 @@ pub fn open_later(app: &AppHandle, paths: Vec<PathBuf>) {
             if let Err(problem) = open(&app, &path) {
                 complain(&app, &problem);
             }
+        }
+        // Started for a file that would not open. With no window at all the app could not
+        // be used, and on Windows and Linux could not be ended either.
+        if log_windows(&app).is_empty() {
+            show_welcome(&app);
         }
     });
 }
@@ -220,6 +235,8 @@ pub fn choose_and_open(app: &AppHandle, window: Option<WebviewWindow>) {
 pub fn show_welcome(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
+        let state = app.state::<App>();
+        let _turn = lock(&state.opening);
         if log_windows(&app).is_empty()
             && let Err(error) = new_window(&app, None)
         {
@@ -235,6 +252,10 @@ pub fn show_settings(app: &AppHandle) {
             let _ = window.set_focus();
             return;
         }
+        // A window takes the keyboard while it is being made, before its events reach
+        // `on_event`, so nothing else would record this.
+        let state = app.state::<App>();
+        let before = lock(&state.front).replace(SETTINGS.into());
         let window = builder(&app, SETTINGS, "settings.html")
             .title("Settings")
             .inner_size(480.0, 440.0)
@@ -248,6 +269,7 @@ pub fn show_settings(app: &AppHandle) {
             #[cfg(target_os = "macos")]
             Ok(_) => {}
             Err(error) => {
+                *lock(&state.front) = before;
                 complain(&app, &Problem::new("Settings could not be opened.", error.to_string()))
             }
         }
@@ -333,7 +355,8 @@ pub fn anything_unsaved(app: &AppHandle) -> bool {
 }
 
 /// Asks each window with unsaved changes in turn, and quits only if none says no. No
-/// window closes until all of them have answered.
+/// window closes until all of them have answered, and one that is edited after answering
+/// is asked again.
 pub fn quit(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
@@ -341,17 +364,28 @@ pub fn quit(app: &AppHandle) {
         if state.quitting.swap(true, Ordering::SeqCst) {
             return;
         }
-        let agreed = log_windows(&app).iter().all(|window| {
-            if !state.has_unsaved(window.label()) {
-                return true;
-            }
+        // The state each window may be left in, for those told not to save.
+        let mut settled: HashMap<String, u64> = HashMap::new();
+        let agreed = loop {
+            let unsettled = |window: &WebviewWindow| {
+                let label = window.label();
+                state.has_unsaved(label)
+                    && (state.is_typing(label)
+                        || settled.get(label) != state.revision(label).as_ref())
+            };
+            let Some(window) = log_windows(&app).into_iter().find(unsettled) else { break true };
             let (answer, answered) = mpsc::channel();
             *lock(&state.review) = Some((window.label().into(), answer));
             let _ = window.unminimize();
             let _ = window.set_focus();
             let _ = app.emit_to(window.label(), "action", "review");
-            answered.recv().unwrap_or(false)
-        });
+            if !answered.recv().unwrap_or(false) {
+                break false;
+            }
+            if let Some(revision) = state.revision(window.label()) {
+                settled.insert(window.label().into(), revision);
+            }
+        };
         *lock(&state.review) = None;
         state.quitting.store(false, Ordering::SeqCst);
         if agreed {

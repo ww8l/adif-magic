@@ -23,12 +23,14 @@ function toast(text) {
 
 let last = Promise.resolve();
 
-function inTurn(act) {
+/** `failed` is for whoever is waiting to hear how it went. */
+function inTurn(act, failed) {
   last = last.then(async () => {
     try {
       await grid.commitEdit();
       await act?.();
     } catch (problem) {
+      failed?.();
       await showProblem(problem);
     }
     tellMenu();
@@ -208,13 +210,11 @@ async function close() {
 
 /** Quitting asks every window before any of them closes. */
 async function review() {
-  let agreed = false;
-  try {
-    agreed = await mayClose();
-  } finally {
-    await invoke("review_answer", { agreed });
-  }
+  await invoke("review_answer", { agreed: await mayClose() });
 }
+
+/** Quitting waits for an answer, so there has to be one whatever goes wrong. */
+const refuseToQuit = () => invoke("review_answer", { agreed: false });
 
 // What a menu item, a button or a shortcut does
 
@@ -252,10 +252,10 @@ export function act(id) {
   if (TEXT.has(id) && textField() && !forLog) return editText(id).catch(showProblem);
   if (modalOpen()) {
     // The question already on screen comes first, as a sheet does on the Mac.
-    return id === "review" ? invoke("review_answer", { agreed: false }) : undefined;
+    return id === "review" ? refuseToQuit() : undefined;
   }
   if (!view && !ANY_TIME.has(id)) return undefined;
-  return inTurn(actions[id]);
+  return inTurn(actions[id], id === "review" ? refuseToQuit : undefined);
 }
 
 grid.handle({

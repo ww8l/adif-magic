@@ -59,6 +59,9 @@ pub struct App {
     pub settings_path: PathBuf,
     pub frame: Mutex<Option<Frame>>,
     pub next_window: AtomicUsize,
+    /// Held while a file is being opened or the welcome window made. Never taken on the
+    /// main thread, which opening waits for.
+    pub opening: Mutex<()>,
     pub cancel_lookup: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Set while quitting asks each window in turn.
     pub quitting: AtomicBool,
@@ -77,12 +80,24 @@ impl App {
     }
 
     pub fn has_unsaved(&self, label: &str) -> bool {
-        lock(&self.logs).get(label).is_some_and(|open| open.log.is_dirty())
-            || lock(&self.typing).get(label).copied().unwrap_or(false)
+        lock(&self.logs).get(label).is_some_and(|open| open.log.is_dirty()) || self.is_typing(label)
     }
 
+    pub fn is_typing(&self, label: &str) -> bool {
+        lock(&self.typing).get(label).copied().unwrap_or(false)
+    }
+
+    pub fn revision(&self, label: &str) -> Option<u64> {
+        lock(&self.logs).get(label).map(|open| open.log.revision())
+    }
+
+    /// Changes what is on disk, not only what this copy of the app remembers. On Windows and
+    /// Linux several can run at once, and each would put back what another had changed.
     pub fn change_settings(&self, change: impl FnOnce(&mut Settings)) -> Result<(), Problem> {
         let mut settings = lock(&self.settings);
+        if let Some(latest) = Settings::read(&self.settings_path) {
+            *settings = latest;
+        }
         change(&mut settings);
         settings
             .save(&self.settings_path)
@@ -117,6 +132,19 @@ impl std::ops::DerefMut for Held<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_copies_of_the_app_keep_each_others_settings() {
+        let settings_path =
+            std::env::temp_dir().join(format!("adifmagic-copies-{}.json", std::process::id()));
+        let copy = || App { settings_path: settings_path.clone(), ..App::default() };
+        let (one, two) = (copy(), copy());
+        two.change_settings(|settings| settings.qrz_username = "WW8L".into()).unwrap();
+        one.change_settings(|settings| settings.write_my_sig = true).unwrap();
+        let kept = Settings::load(&settings_path);
+        assert_eq!((kept.qrz_username.as_str(), kept.write_my_sig), ("WW8L", true));
+        fs::remove_file(&settings_path).unwrap();
+    }
 
     #[test]
     fn a_file_changed_or_removed_elsewhere_is_noticed() {

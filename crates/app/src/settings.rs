@@ -48,8 +48,12 @@ impl Settings {
     /// A missing or damaged file means the defaults. Nothing in it is worth refusing to
     /// start over.
     pub fn load(path: &Path) -> Settings {
-        let text = fs::read(path).unwrap_or_default();
-        serde_json::from_slice(&text).unwrap_or_default()
+        Settings::read(path).unwrap_or_default()
+    }
+
+    /// `None` for a missing or damaged file.
+    pub fn read(path: &Path) -> Option<Settings> {
+        serde_json::from_slice(&fs::read(path).ok()?).ok()
     }
 
     pub fn save(&self, path: &Path) -> io::Result<()> {
@@ -60,6 +64,11 @@ impl Settings {
     }
 
     pub fn remember(&mut self, path: &Path) {
+        // Linux allows names that are not text. JSON cannot hold one, and one in the list
+        // would stop every setting from being saved.
+        if path.to_str().is_none() {
+            return;
+        }
         self.recent.retain(|known| known != path);
         self.recent.insert(0, path.into());
         self.recent.truncate(RECENT_LIMIT);
@@ -160,6 +169,16 @@ mod tests {
         password::remove(account).unwrap();
         password::remove(account).unwrap();
         assert_eq!(password::read(account), Ok(None));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_is_not_text_does_not_stop_settings_from_saving() {
+        use std::os::unix::ffi::OsStrExt;
+        let mut settings = Settings::default();
+        settings.remember(Path::new(std::ffi::OsStr::from_bytes(b"/logs/caf\xe9.adi")));
+        assert!(settings.recent.is_empty());
+        assert!(serde_json::to_vec(&settings).is_ok());
     }
 
     #[test]

@@ -443,8 +443,9 @@ fn pick_target(window: &WebviewWindow, state: &App, path: &std::path::Path) -> O
 #[tauri::command(async)]
 pub fn revert(window: WebviewWindow, state: Shared) -> Answer<View> {
     let path = held(&state, &window)?.path.clone();
-    let fresh = windows::read(&path)?;
+    let mut fresh = windows::read(&path)?;
     let mut open = held(&state, &window)?;
+    fresh.log.follow(&open.log);
     *open = fresh;
     Ok(view(&window, open))
 }
@@ -589,6 +590,17 @@ pub fn pota_write(window: WebviewWindow, state: Shared, request: Stamping) -> An
         Ok(targets) => targets,
         Err(problem) => return Ok(Stamped::BadName { problem: explain(problem) }),
     };
+    drop(open);
+    // §6.1 covers every log that is open, not only this window's.
+    let app = window.app_handle();
+    if let Some(target) = targets.iter().find(|t| windows::window_showing(app, t).is_some()) {
+        let problem = Problem::new(
+            format!("{} is open in another window.", name_of(target)),
+            "Writing it would replace that log. Close it first, or give the output a different \
+             name.",
+        );
+        return Ok(Stamped::BadName { problem });
+    }
     let clashes: Vec<String> =
         targets.iter().filter(|target| target.exists()).map(|target| name_of(target)).collect();
     if !clashes.is_empty() && !overwrite {
@@ -596,6 +608,7 @@ pub fn pota_write(window: WebviewWindow, state: Shared, request: Stamping) -> An
     }
 
     let parks: Vec<ParkReference> = parks.iter().map(|park| ParkReference::new(park)).collect();
+    let open = held(&state, &window)?;
     let outputs = pota::split(open.log.document(), &parks, replace_existing, program);
     drop(open);
     let outcome = pota::write_outputs(&outputs, &targets);
@@ -678,20 +691,34 @@ pub fn qrz_lookup(
     rows: BTreeSet<usize>,
     fields: Vec<String>,
 ) -> Answer<Proposal> {
+    // Before anything else. The password store can stop to ask the operator something, and
+    // Stop is already on the screen.
+    let cancel = Arc::new(AtomicBool::new(false));
+    lock(&state.cancel_lookup).insert(window.label().into(), cancel.clone());
+    let proposal = look_up(&window, &state, rows, fields, &cancel);
+    lock(&state.cancel_lookup).remove(window.label());
+    proposal
+}
+
+fn look_up(
+    window: &WebviewWindow,
+    state: &App,
+    rows: BTreeSet<usize>,
+    fields: Vec<String>,
+    cancel: &AtomicBool,
+) -> Answer<Proposal> {
     let _ = state.change_settings(|settings| settings.qrz_fields = fields.clone());
     let username = lock(&state.settings).qrz_username.clone();
     let account = credentials(&username)
         .map_err(|why| Problem::new("The QRZ password could not be read.", why))?
         .ok_or_else(|| Problem::new("No QRZ account has been entered.", ""))?;
 
-    let open = held(&state, &window)?;
+    let open = held(state, window)?;
     let rows = chosen_rows(&open, rows);
     let revision = open.log.revision();
     let callsigns = qrz::callsigns(open.log.document(), &rows);
     drop(open);
 
-    let cancel = Arc::new(AtomicBool::new(false));
-    lock(&state.cancel_lookup).insert(window.label().into(), cancel.clone());
     let mut session = Session::new(account, Https::new());
     let app = window.app_handle();
     let result = look_up_all(
@@ -703,9 +730,8 @@ pub fn qrz_lookup(
             let _ = app.emit_to(window.label(), "lookup", (done, total));
         },
     );
-    lock(&state.cancel_lookup).remove(window.label());
 
-    let mut open = held(&state, &window)?;
+    let mut open = held(state, window)?;
     check(&open, revision)?;
     let fields: Vec<&str> = fields.iter().map(String::as_str).collect();
     let document = open.log.document();
