@@ -1,0 +1,13 @@
+[package]
+name = "adifmagic-core"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "ADIF, POTA and QRZ logic for WW8L ADIF Magic. No UI, and no way to open a socket."
+
+# Nothing here may be an HTTP client, directly or through a feature. The one connection
+# the app is allowed (DESIGN.md §6.5) is made by the app crate, behind `qrz::Transport`.
+[dependencies]
+roxmltree = "0.21"
+unicode-normalization = "0.1"

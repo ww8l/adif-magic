@@ -16,3 +16,6 @@ docs/WW8L-ADIF-Magic-Manual.pdf
 
 # Private working notes — the candid half of CLAUDE.md, deliberately not published.
 CLAUDE.local.md
+
+# Rust
+/target/
