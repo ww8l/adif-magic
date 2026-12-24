@@ -222,11 +222,22 @@
 
     // The menu bar, by its shortcuts (Mac)
     if (navigator.platform.startsWith("Mac")) {
+      const menu = (id) => invoke("test_menu", { id });
+      const items = { "\u0008": "delete", z: "undo", Z: "redo", a: "select-all", c: "copy", x: "cut", v: "paste", f: "find-replace" };
+      // The menu bar follows the page a little later, and drops a shortcut whose item is
+      // still grey. No hand is that quick; this script is.
       const command = async (name, more = {}) => {
+        await until(`${items[name]} to be on in the menu`, async () => (await menu(items[name]))[1]);
         await invoke("test_key", { key: name, shift: false, option: false, ...more });
         await pause(120);
       };
-      const menu = (id) => invoke("test_menu", { id });
+      // What a shortcut does can take a slow machine longer than that. One that does
+      // nothing still fails, five seconds later.
+      const comes = async (what, got, wanted) => {
+        for (let wait = 0; wait < 100 && JSON.stringify(await got()) !== JSON.stringify(wanted); wait++) await pause(50);
+        same(what, await got(), wanted);
+      };
+      const count = () => $("count").textContent;
       $("grid").focus();
       click(1);
       await pause(80);
@@ -234,42 +245,44 @@
       await invoke("context", { context: { turn: 0, text: true, selection: false, modal: false } });
       same("the menu ignores old news", await menu("undo"), ["Undo", false]);
       await command("\u0008");
-      same("Command-Delete deletes one row, once", $("count").textContent, "2 QSOs");
-      same("Undo says what it will undo", await menu("undo"), ["Undo Delete QSO", true]);
-      same("Delete waits for a selection", await menu("delete"), ["Delete", false]);
+      await comes("Command-Delete deletes one row, once", count, "2 QSOs");
+      await comes("Undo says what it will undo", () => menu("undo"), ["Undo Delete QSO", true]);
+      await comes("Delete waits for a selection", () => menu("delete"), ["Delete", false]);
       await command("z");
-      same("Command-Z", $("count").textContent, "3 QSOs");
-      same("Redo says what it will redo", await menu("redo"), ["Redo Delete QSO", true]);
+      await comes("Command-Z", count, "3 QSOs");
+      await comes("Redo says what it will redo", () => menu("redo"), ["Redo Delete QSO", true]);
       await command("Z", { shift: true });
-      same("Shift-Command-Z", $("count").textContent, "2 QSOs");
+      await comes("Shift-Command-Z", count, "2 QSOs");
       await command("z");
+      await comes("and Command-Z again", count, "3 QSOs");
       await command("a");
+      await until("every row", () => selected().length === 3);
       await command("c");
-      same("Command-C copies rows", (await invoke("clipboard_read")).match(/<EOR>/g).length, 3);
+      await comes("Command-C copies rows", async () => (await invoke("clipboard_read")).match(/<EOR>/g)?.length, 3);
       await command("f", { option: true });
-      same("Option-Command-F goes to the replace field", document.activeElement.id, "replacement");
+      await comes("Option-Command-F goes to the replace field", () => document.activeElement.id, "replacement");
       type($("replacement"), "abc");
       await command("a");
       await command("x");
+      await until("the cut", () => $("replacement").value === "");
       await command("v");
+      await until("the first paste", () => $("replacement").value === "abc");
       await command("v");
-      same("Command-A, X and V edit text, once each", $("replacement").value, "abcabc");
+      await comes("Command-A, X and V edit text, once each", () => $("replacement").value, "abcabc");
       $("done").click();
       field = await open(0, "CALL");
       type(field, "W1AW");
-      // The menu bar follows the page by up to 25 ms on a busy machine, and drops a
-      // shortcut whose item is still grey. No hand is that quick; this script is.
-      await until("Undo to be on for the cell", async () => (await menu("undo"))[1]);
       await command("z");
-      same("Command-Z in a cell undoes the typing", field.value, "W1ABC");
+      await comes("Command-Z in a cell undoes the typing", () => field.value, "W1ABC");
       await command("Z", { shift: true });
-      same("Shift-Command-Z in a cell brings it back", field.value, "W1AW");
+      await comes("Shift-Command-Z in a cell brings it back", () => field.value, "W1AW");
       for (const letter of "/QRP") document.execCommand("insertText", false, letter);
       await command("z");
-      same("a run of typing is one step", field.value, "W1AW");
+      await comes("a run of typing is one step", () => field.value, "W1AW");
       await command("z");
       await command("z");
       await command("z");
+      await pause(500);
       same("undoing past the start leaves the cell, the find bar and the keyboard alone",
         [field.value, $("replacement").value, document.activeElement === field], ["W1ABC", "abcabc", true]);
       key(field, "Escape");

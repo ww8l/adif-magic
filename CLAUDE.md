@@ -48,7 +48,7 @@ already set here; a fresh clone needs `git config core.hooksPath .githooks`.
 the Swift ADIFKit, POTAKit and QRZKit in Rust: complete, tested, and in agreement with the
 Swift versions over tens of thousands of damaged files. `crates/app` is the Tauri app
 (2026-12-24): everything the AppKit app does, for the owner to try before anything else
-happens. Next is CI builds for three systems. Everything after this list describes the
+happens. CI builds it for three systems. Everything after this list describes the
 AppKit app, which still ships.
 
 - **The preview has its own name and identifier** (`com.ww8l.adifmagic.preview`), so it sits
@@ -58,7 +58,7 @@ AppKit app, which still ships.
   command answers with the whole view and the page draws it. Commands run in turn, each
   after the cell being typed in is committed, and row numbers travel with a revision.
 - **On the Mac the menu owns the shortcuts; elsewhere the page does** (`KEYS` in
-  `common.js`). Doing both does everything twice. The Windows and Linux half is untried.
+  `common.js`). Doing both does everything twice. The Windows and Linux half is untried by hand.
 - **Tauri obeys `terminate:` without asking**, so Quit in the Dock or logging out would have
   lost unsaved work. `windows::terminate` adds the missing delegate method. Windows logoff
   has the same hole and it is still open.
@@ -80,8 +80,12 @@ AppKit app, which still ships.
   in `adif/text.rs`. Parity found the last one after the ported tests had all passed.
 - **`fixtures/` is marked `-text` in `.gitattributes`.** Without it a Windows checkout
   rewrites line endings and the round-trip suite tests files nobody wrote.
-- **The core has not run on Windows or Linux yet.** It type-checks for Windows from here;
-  `ci.yml`'s `core` job runs it on all three and has itself never run.
+- **`ci.yml`'s `app` job is the only check Windows and Linux get** before a person tries the
+  packages. It lints, tests, packages and drives the real window on all three systems, and
+  keeps the packages with the run. Start it with `gh workflow run ci.yml --ref <branch>`.
+  First green on Windows and Linux 2026-12-24; nobody has yet used either by hand.
+- **The window test must wait for results, never for a fixed time.** GitHub's machines are
+  many times slower than this one, and a late shortcut looks exactly like a dead one.
 
 **M1 is complete, the owner has used it, and it has now shipped.** The QRZ lookup (§10.4)
 landed after M1, on the owner's request, and is the reason this app can reach the network
