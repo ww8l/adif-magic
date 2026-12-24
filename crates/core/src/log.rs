@@ -43,10 +43,19 @@ pub enum Touched {
 
 /// Whole records, never just the text of a cell: a field carries its place, its spelling
 /// and its separator, and a cleared field put back from its text alone would lose them.
+///
+/// Only what an edit touched. A copy of the whole log for each would come to gigabytes
+/// after a few sorts of a long one.
 #[derive(Debug)]
 enum Saved {
     Row(usize, Record),
-    All(Vec<Record>),
+    Rows(Vec<(usize, Record)>),
+    /// The row each place takes its record from.
+    Order(Vec<usize>),
+    /// Rows to take out, ascending.
+    Remove(Vec<usize>),
+    /// Rows to put in, ascending, by the places they will have.
+    Insert(Vec<(usize, Record)>),
 }
 
 /// The other side of an edit. Undo and redo are the same operation: swap this with what
@@ -78,6 +87,14 @@ pub struct Log {
 }
 
 impl Log {
+    /// Makes this log's revisions follow on from those of the one it takes the place of,
+    /// so that a number never means two different states of the same window.
+    pub fn follow(&mut self, before: &Log) {
+        self.revision += before.last_revision + 1;
+        self.last_revision = self.revision;
+        self.saved_revision = self.revision;
+    }
+
     pub fn open(bytes: &[u8]) -> Result<Log, ParseError> {
         let document = adif::parse(bytes)?;
         Ok(Log {
@@ -146,38 +163,45 @@ impl Log {
     /// Reorders the records themselves. A sort is an edit: it changes what Save writes.
     pub fn sort(&mut self, column: &str, ascending: bool) -> bool {
         let sort = Sort { column: normalize(column), ascending };
-        let records = self.document.records_sorted(column, ascending);
-        self.replace_all(format!("Sort by {}", sort.column), records, None, Some(sort))
+        let order = self.document.sorted_order(column, ascending);
+        if order.is_sorted() {
+            // Already in this order, but the operator did ask, so the arrow should say so.
+            self.sorted_by = Some(sort);
+            return false;
+        }
+        self.commit(format!("Sort by {}", sort.column), Saved::Order(order), None, Some(sort));
+        true
     }
 
     pub fn delete_rows(&mut self, rows: &BTreeSet<usize>) -> bool {
-        let count = rows.range(..self.document.records.len()).count();
-        let name = counted("Delete", count);
-        let records = self.document.records_without_rows(rows);
-        self.replace_all(name, records, None, self.sorted_by.clone())
+        let rows: Vec<usize> = rows.range(..self.document.records.len()).copied().collect();
+        if rows.is_empty() {
+            return false;
+        }
+        let name = counted("Delete", rows.len());
+        self.commit(name, Saved::Remove(rows), None, self.sorted_by.clone());
+        true
     }
 
     /// Inserts QSOs and says where they landed. Adds, never overwrites (§6.3).
     pub fn insert(&mut self, records: Vec<Record>, at: usize) -> Range<usize> {
         let at = at.min(self.document.records.len());
         let landed = at..at + records.len();
-        let name = counted("Paste", records.len());
-        let mut all = self.document.records.clone();
-        all.splice(at..at, records);
-        self.replace_all(name, all, None, None);
+        if !records.is_empty() {
+            let name = counted("Paste", records.len());
+            self.commit(name, Saved::Insert(landed.clone().zip(records).collect()), None, None);
+        }
         landed
     }
 
     /// Replaces text in the given rows as one edit. Returns how many QSOs changed.
     pub fn replace(&mut self, text: &str, replacement: &str, rows: &BTreeSet<usize>) -> usize {
         let records = self.document.records_replacing(text, replacement, rows);
-        let changed = self.document.records.iter().zip(&records).filter(|(a, b)| a != b).count();
         let sorted_by = self.sorted_by.clone().filter(|sort| {
             let mut pairs = self.document.records.iter().zip(&records);
             pairs.all(|(old, new)| old.get(&sort.column) == new.get(&sort.column))
         });
-        self.replace_all("Replace".into(), records, None, sorted_by);
-        changed
+        self.change_rows("Replace".into(), records, None, sorted_by)
     }
 
     /// Removes a column from every QSO and from the grid.
@@ -186,7 +210,11 @@ impl Log {
         let records = self.document.records_without_column(&key);
         let columns = self.columns.iter().filter(|name| **name != key).cloned().collect();
         let sorted_by = self.sorted_by.clone().filter(|sort| sort.column != key);
-        self.replace_all(format!("Delete Column {key}"), records, Some(columns), sorted_by)
+        // A column with every value already cleared is in the grid and in no record, so
+        // deleting it changes the order alone. Still an edit.
+        let known = self.columns.contains(&key);
+        self.change_rows(format!("Delete Column {key}"), records, Some(columns), sorted_by);
+        known
     }
 
     /// Writes the confirmed QRZ values, as one edit.
@@ -197,7 +225,7 @@ impl Log {
         };
         let fills: Vec<ProposedFill> = fills.iter().filter(blank).cloned().collect();
         let records = records_applying(&self.document, &fills);
-        self.replace_all("Fill from QRZ".into(), records, None, self.sorted_by.clone())
+        self.change_rows("Fill from QRZ".into(), records, None, self.sorted_by.clone()) > 0
     }
 
     pub fn undo(&mut self) -> Option<Touched> {
@@ -247,25 +275,22 @@ impl Log {
 
     // The one way the document changes
 
-    fn replace_all(
+    /// Takes the rows of `records` that differ, and says how many did.
+    fn change_rows(
         &mut self,
         name: String,
         records: Vec<Record>,
         columns: Option<Vec<String>>,
         sorted_by: Option<Sort>,
-    ) -> bool {
-        // A column with every value already cleared is in the grid and in no record, so
-        // deleting it changes the order alone. Still an edit.
-        let reordered = columns.as_ref().is_some_and(|new| *new != self.columns);
-        if records == self.document.records && !reordered {
-            // Already in this order, but the operator did ask, so the arrow should say so.
-            if self.sorted_by != sorted_by && sorted_by.is_some() {
-                self.sorted_by = sorted_by;
-            }
-            return false;
+    ) -> usize {
+        let pairs = self.document.records.iter().zip(records).enumerate();
+        let changed: Vec<(usize, Record)> =
+            pairs.filter(|(_, (old, new))| *old != new).map(|(row, (_, new))| (row, new)).collect();
+        let count = changed.len();
+        if count > 0 || columns.as_ref().is_some_and(|new| *new != self.columns) {
+            self.commit(name, Saved::Rows(changed), columns, sorted_by);
         }
-        self.commit(name, Saved::All(records), columns, sorted_by);
-        true
+        count
     }
 
     fn commit(
@@ -281,7 +306,7 @@ impl Log {
         self.swap(&mut change);
         self.learn_columns(match &change.saved {
             Saved::Row(row, _) => Some(*row),
-            Saved::All(_) => None,
+            _ => None,
         });
         self.undo.push(change);
         self.redo.clear();
@@ -291,18 +316,56 @@ impl Log {
         std::mem::swap(&mut self.columns, &mut change.columns);
         std::mem::swap(&mut self.sorted_by, &mut change.sorted_by);
         std::mem::swap(&mut self.revision, &mut change.revision);
+        let records = &mut self.document.records;
         match &mut change.saved {
             Saved::Row(row, record) => {
-                if let Some(current) = self.document.records.get_mut(*row) {
-                    std::mem::swap(current, record);
-                }
-                Touched::Row(*row)
+                std::mem::swap(&mut records[*row], record);
+                return Touched::Row(*row);
             }
-            Saved::All(records) => {
-                std::mem::swap(&mut self.document.records, records);
-                Touched::All
+            Saved::Rows(rows) => {
+                for (row, record) in rows {
+                    std::mem::swap(&mut records[*row], record);
+                }
+            }
+            Saved::Order(order) => {
+                let mut back = vec![0; order.len()];
+                for (place, row) in order.iter().enumerate() {
+                    back[*row] = place;
+                }
+                let mut old: Vec<_> = std::mem::take(records).into_iter().map(Some).collect();
+                let moved = order.iter().map(|row| old[*row].take().expect("each row once"));
+                *records = moved.collect();
+                *order = back;
+            }
+            Saved::Remove(rows) => {
+                let mut going = rows.iter().copied().peekable();
+                let mut taken = Vec::with_capacity(rows.len());
+                let mut kept = Vec::with_capacity(records.len() - rows.len());
+                for (row, record) in std::mem::take(records).into_iter().enumerate() {
+                    match going.next_if_eq(&row) {
+                        Some(_) => taken.push((row, record)),
+                        None => kept.push(record),
+                    }
+                }
+                *records = kept;
+                change.saved = Saved::Insert(taken);
+            }
+            Saved::Insert(rows) => {
+                let places = rows.iter().map(|(row, _)| *row).collect();
+                let mut coming = std::mem::take(rows).into_iter().peekable();
+                let mut all = Vec::with_capacity(records.len() + coming.len());
+                for record in std::mem::take(records) {
+                    while let Some((_, new)) = coming.next_if(|(row, _)| *row == all.len()) {
+                        all.push(new);
+                    }
+                    all.push(record);
+                }
+                all.extend(coming.map(|(_, record)| record));
+                *records = all;
+                change.saved = Saved::Remove(places);
             }
         }
+        Touched::All
     }
 
     /// Adds any column the records have gained, where the records put it. After a one-row

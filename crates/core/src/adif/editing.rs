@@ -59,13 +59,19 @@ impl Document {
     /// The records reordered by one column, compared as text, ignoring case. Ties keep
     /// their order in both directions, so sorting by time and then by date works.
     pub fn records_sorted(&self, column: &str, ascending: bool) -> Vec<Record> {
-        let mut keyed: Vec<(String, &Record)> =
-            self.records.iter().map(|r| (sort_key(&cell(r, column)), r)).collect();
+        let order = self.sorted_order(column, ascending);
+        order.into_iter().map(|row| self.records[row].clone()).collect()
+    }
+
+    /// The same order as row numbers: which row goes first, which second, and so on.
+    pub fn sorted_order(&self, column: &str, ascending: bool) -> Vec<usize> {
+        let mut keyed: Vec<(String, usize)> =
+            self.records.iter().map(|r| sort_key(&cell(r, column))).zip(0..).collect();
         keyed.sort_by(|a, b| {
             let order = a.0.cmp(&b.0);
             if ascending { order } else { order.reverse() }
         });
-        keyed.into_iter().map(|(_, record)| record.clone()).collect()
+        keyed.into_iter().map(|(_, row)| row).collect()
     }
 
     /// The records without the given rows. Rows that do not exist are ignored.

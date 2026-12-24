@@ -243,3 +243,58 @@ fn find_steps_wraps_and_notices_edits() {
     assert_eq!(log.find("0m", Some(0), Step::Next), found(2, 2, 2));
     assert_eq!(log.matching_rows("0m"), rows(&[0, 2]));
 }
+
+/// Undo keeps only what an edit touched. The plain functions that build whole new lists
+/// say what the result should have been.
+#[test]
+fn small_undo_steps_give_the_same_rows_as_whole_copies() {
+    let source: String =
+        (0..40).map(|n| format!("<CALL:3>K{:02} <BAND:1>{}<EOR>\n", n * 17 % 40, n % 3)).collect();
+    let mut log = Log::open(source.as_bytes()).unwrap();
+    let mut states = vec![source];
+    for (turn, gone) in [vec![0, 1, 39], vec![3, 5, 6, 30], vec![35], vec![]].iter().enumerate() {
+        let gone = rows(gone);
+        let wanted = log.document().records_without_rows(&gone);
+        assert_eq!(log.delete_rows(&gone), !gone.is_empty());
+        assert_eq!(log.document().records, wanted);
+        states.push(text(&log));
+
+        let column = ["BAND", "CALL"][turn % 2];
+        let wanted = log.document().records_sorted(column, turn < 2);
+        log.sort(column, turn < 2);
+        assert_eq!(log.document().records, wanted);
+        states.push(text(&log));
+
+        let mut wanted = log.document().records.clone();
+        let at = turn * 10;
+        wanted.splice(at..at, [pasted(), pasted()].concat());
+        assert_eq!(log.insert([pasted(), pasted()].concat(), at), at..at + 2);
+        assert_eq!(log.document().records, wanted);
+        states.push(text(&log));
+    }
+    states.dedup();
+    for state in states.iter().rev().skip(1) {
+        assert!(log.undo().is_some());
+        assert_eq!(&text(&log), state);
+    }
+    assert_eq!(log.undo(), None);
+    for state in &states[1..] {
+        assert!(log.redo().is_some());
+        assert_eq!(&text(&log), state);
+    }
+}
+
+#[test]
+fn a_reverted_log_never_reuses_a_revision() {
+    let mut before = open();
+    before.set_value(0, "CALL", "W1AW");
+    before.undo();
+    let mut after = open();
+    after.follow(&before);
+    assert!(after.revision() > 1);
+    assert!(!after.is_dirty());
+    after.set_value(0, "CALL", "W1AW");
+    assert!(after.is_dirty());
+    after.undo();
+    assert!(!after.is_dirty());
+}

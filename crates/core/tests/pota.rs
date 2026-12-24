@@ -250,3 +250,49 @@ fn links_are_followed_and_permissions_kept() {
     assert_eq!(fs::read(&real).unwrap(), b"<CALL:5>W1ABC<EOR>\n");
     assert_eq!(fs::metadata(&real).unwrap().permissions().mode() & 0o777, 0o640);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_read_only_file_is_refused_and_left_alone() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = Folder::new("read-only");
+    let target = folder.0.join("log.adi");
+    fs::write(&target, "protected").unwrap();
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o444)).unwrap();
+    if fs::OpenOptions::new().write(true).open(&target).is_ok() {
+        return; // Running as root, who may write to anything.
+    }
+    let out = write_outputs(&logs(&["W1ABC"]), std::slice::from_ref(&target));
+    assert_eq!(out.failure.unwrap().1.to_string(), "the file is read-only");
+    assert_eq!(fs::read(&target).unwrap(), b"protected");
+    assert_eq!(folder.names(), ["log.adi"]);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn finder_tags_and_the_creation_date_survive_a_save() {
+    use std::os::darwin::fs::FileTimesExt;
+    use std::process::Command;
+    use std::time::{Duration, UNIX_EPOCH};
+    const TAGS: &str = "com.apple.metadata:_kMDItemUserTags";
+    let folder = Folder::new("tags");
+    let target = folder.0.join("log.adi");
+    fs::write(&target, "old").unwrap();
+    let made = UNIX_EPOCH + Duration::from_secs(1_500_000_000);
+    let file = fs::OpenOptions::new().write(true).open(&target).unwrap();
+    file.set_times(fs::FileTimes::new().set_created(made)).unwrap();
+    let xattr = |arguments: &[&str]| {
+        let run = Command::new("/usr/bin/xattr").args(arguments).arg(&target).output().unwrap();
+        assert!(run.status.success(), "{run:?}");
+        String::from_utf8(run.stdout).unwrap().trim().to_string()
+    };
+    // `-w` takes the value before the file.
+    xattr(&["-w", TAGS, "Activation"]);
+
+    assert!(write_outputs(&logs(&["W1ABC"]), std::slice::from_ref(&target)).failure.is_none());
+    assert_eq!(fs::read(&target).unwrap(), b"<CALL:5>W1ABC<EOR>\n");
+    assert_eq!(xattr(&["-p", TAGS]), "Activation");
+    let now = fs::metadata(&target).unwrap();
+    assert_eq!(now.created().unwrap(), made);
+    assert!(now.modified().unwrap() > made + Duration::from_secs(1), "but it was changed today");
+}
