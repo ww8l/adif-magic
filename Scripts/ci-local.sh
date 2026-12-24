@@ -28,10 +28,11 @@ step() { printf '\n\033[1;34m==>\033[0m \033[1m%s\033[0m\n' "$1"; }
 
 start=$(date +%s)
 
-step "Rust core: format, lint, test"
-cargo fmt --check
-cargo clippy --locked --all-targets --quiet -- -D warnings
-cargo test --locked --quiet
+step "Rust: format, lint, test"
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets --quiet -- -D warnings
+cargo clippy --locked -p adifmagic --features ui-test --quiet -- -D warnings
+cargo test --locked --workspace --quiet
 
 step "swift build"
 swift build

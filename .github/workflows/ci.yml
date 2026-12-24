@@ -50,7 +50,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --locked
+      # The app itself needs WebKitGTK on Linux; its builds are the next step of M5.
+      - run: cargo test --locked -p adifmagic-core
 
   build-and-test:
     name: macOS
