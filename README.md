@@ -56,6 +56,8 @@ is no telemetry, no update check, and no analytics.
 
 macOS 14 or later. Universal (Apple Silicon and Intel).
 
+Windows and Linux versions are being built and are not ready to use yet.
+
 ## Building
 
 Requires the Swift toolchain from Xcode or the Command Line Tools. No third-party

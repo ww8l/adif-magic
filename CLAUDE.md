@@ -1,6 +1,8 @@
 # WW8L ADIF Magic — working context
 
-A native macOS ADIF log editor for amateur radio, with POTA-specific tools.
+An ADIF log editor for amateur radio, with POTA-specific tools. Today it is a native macOS
+app; it is being rebuilt as one Tauri app for macOS, Windows and Linux (decision 20). The
+rebuild lives in `crates/` and the shipping app in `Sources/`.
 `DESIGN.md` is the specification and the authority. This file exists so the
 non-negotiable parts stay in context across sessions.
 
@@ -10,9 +12,11 @@ No Xcode on this machine — Command Line Tools only. That is a deliberate choic
 a gap to fix (see "Decisions taken" below).
 
 ```
+cargo test                      the Rust core's suite
+Scripts/parity.sh [count] [seed]   compare the Rust and Swift cores, byte for byte
 swift build                     compile
 Scripts/test.sh                 run the suite
-Scripts/ci-local.sh             build + test, what the pre-push hook runs
+Scripts/ci-local.sh             both suites, parity and the bundle; what the pre-push hook runs
 Scripts/bundle.sh               build .build/WW8L ADIF Magic.app and launch it from there
 Scripts/bundle.sh release       universal arm64 + x86_64, plus the .dmg — what ships
 MARKETING_VERSION=26.8.16 Scripts/bundle.sh release    stamp a version (CI sets this)
@@ -36,7 +40,23 @@ already set here; a fresh clone needs `git config core.hooksPath .githooks`.
 
 ## Where things stand
 
-*Last updated 2026-11-27.*
+*Last updated 2026-12-23.*
+
+**The move to three systems has started** (2026-12-23, decision 20, M5). `crates/core` is
+the Swift ADIFKit, POTAKit and QRZKit in Rust: complete, tested, and in agreement with the
+Swift versions over tens of thousands of damaged files. **There is no Tauri app yet**; that
+is next, and with it the QRZ `Transport`, credential storage and undo, none of which the
+core has. Everything below this paragraph describes the AppKit app, which still ships.
+
+- **A change to what the data means goes in both cores** until the Swift app is retired.
+  `Scripts/parity.sh` fails if it only went in one.
+- **Rust's defaults are not Foundation's.** U+200B is whitespace to Foundation and not to
+  Rust, `é` sorts beside `e`, and `Jörg` matches itself in either encoding. All of that is
+  in `adif/text.rs`. Parity found the last one after the ported tests had all passed.
+- **`fixtures/` is marked `-text` in `.gitattributes`.** Without it a Windows checkout
+  rewrites line endings and the round-trip suite tests files nobody wrote.
+- **The core has not run on Windows or Linux yet.** It type-checks for Windows from here;
+  `ci.yml`'s `core` job runs it on all three and has itself never run.
 
 **M1 is complete, the owner has used it, and it has now shipped.** The QRZ lookup (§10.4)
 landed after M1, on the owner's request, and is the reason this app can reach the network
@@ -565,6 +585,18 @@ icons, or branding, and nothing may be named to suggest affiliation with it.
     Gatekeeper bypass documented in the README and the release notes. A pleasant
     consequence worth protecting: **there are no secrets in this repo and no reason to add
     any** — no certificates, no API keys, nothing to leak now that it is public.
+
+20. **One Tauri app for macOS, Windows and Linux.** *(2026-12-23, owner's ruling.)* He
+    asked for all three systems, "just like my other projects". The interface was AppKit
+    and could not move, so the choice was one new app everywhere or a second app beside the
+    Mac one. He chose one app, with the costs in front of him: native Mac behaviour has to
+    be rebuilt, and "no dependencies, ever" ends. DESIGN.md §5 has the detail.
+
+    This supersedes decisions 9 and 10 for the new app, and decision 19's reasoning though
+    not its triggers: the development machine is no longer the only target, so the pre-push
+    hook cannot check everything that ships. The AppKit app stays until the new one matches
+    it. §6 is untouched, and §6.5 gets a new edge: the web view must not be able to connect
+    to anything, so the one permitted request is made in Rust.
 
 ## Identity
 

@@ -1,7 +1,11 @@
 # WW8L ADIF Magic — Design Document
 
-A native macOS editor for amateur radio ADIF log files, with purpose-built tools for
-Parks on the Air (POTA) activation logs.
+An editor for amateur radio ADIF log files on macOS, Windows and Linux, with purpose-built
+tools for Parks on the Air (POTA) activation logs.
+
+*(Amended 2026-12-23, owner's ruling: this was "a native macOS editor". One Tauri app
+replaces the AppKit one on all three systems. §5 has the ruling and what it costs. Until
+the new app does everything the old one does, the AppKit app is what ships.)*
 
 Status: pre-implementation. This document is the specification. It should be kept
 current as decisions change.
@@ -26,7 +30,8 @@ Wine, or hand-edit ADIF in a text editor.
 - Open, edit, and save `.adi` / `.adif` files in a spreadsheet-style grid
 - Make the POTA stamp-and-split workflow two button presses
 - Never damage a log file
-- Run on any modern Mac without the user installing a toolchain
+- Run on any modern Mac, Windows PC or Linux desktop without the user installing a
+  toolchain
 
 ## 3. Non-goals
 
@@ -76,6 +81,32 @@ contribution is merged, so any PR that is accepted needs the contributor's agree
 that their work may be relicensed.
 
 ## 5. Platform and stack
+
+*(Amended 2026-12-23, owner's ruling. The original table is kept below, because it still
+describes the app that ships today.)*
+
+| Decision | Value | Rationale |
+|---|---|---|
+| Framework | Tauri v2 | One app for three systems, and the setup the author already uses in Codeplug Magic |
+| Core | Rust, in `crates/core` | Parsing, editing, POTA and QRZ. No UI and no way to open a socket |
+| Interface | Web, in the system's own web view | Drawn once. Shows what the core tells it and decides nothing about the data |
+| Systems | macOS 14+, Windows 10+, Linux with WebKitGTK 4.1 | What Tauri v2 supports, without dropping any Mac the old app ran on |
+| Dependencies | As few as will do, and pinned | "None" is gone; see below |
+| Network | Rust side only, for §10.4 | The web view is never allowed to connect to anything |
+| Credentials | Each system's own store | Keychain, Windows Credential Manager, Secret Service. Never a file |
+| Signing | Ad-hoc on macOS, unsigned elsewhere | See §12 |
+
+**What this gives up.** `NSDocument` and `NSTableView` supplied undo, dirty-state tracking,
+Save and Revert, recent files, and most of a spreadsheet. All of that now has to be built,
+and some of it will feel less like a Mac app. "No dependencies, ever" is gone too: Tauri
+brings a large tree of outside packages that has to be kept current.
+
+**What it does not give up.** Every principle in §6. A second app, native on the Mac and
+something else elsewhere, was considered and turned down: every feature and every fix would
+have to be made twice, and two parsers that must agree about a log are two chances to
+damage one.
+
+**The table as it was, for the AppKit app:**
 
 | Decision | Value | Rationale |
 |---|---|---|
@@ -160,6 +191,22 @@ is gone and cannot be recovered while the client entitlement is present. What re
 it is this list and the tests in §11 — weaker, and knowingly so.
 
 ## 7. Architecture
+
+*(Amended 2026-12-23.)* The new app is a Cargo workspace. The layers are the ones below
+under other names, split for the same reason: what an edit means to a file is decided where
+tests can reach it.
+
+```
+crates/core/              No UI, no sockets. Every rule about the data.
+├── adif/                 Parse, write, edit, sort, find, dedupe
+├── pota                  Stamp, split, filenames, where outputs may land
+├── qrz/                  Session, mapping, proposals. `Transport` is the network seam
+└── files                 Atomic writes
+crates/app/               Not built yet. Tauri: windows, menus, undo, credentials,
+                          and the one implementation of `Transport`
+```
+
+The Swift layout, for as long as the AppKit app exists:
 
 Four layers, built in this order. Each is independently testable.
 
@@ -375,6 +422,16 @@ Two of these are load-bearing rather than routine, because they are what the OS 
 guarantee for free: that a lookup proposes fills and never overwrites an existing value
 (§6.3), and that a failure anywhere in a batch leaves every row untouched (§6.4).
 
+**Two cores, one behaviour.** *(Added 2026-12-23.)* While both apps exist,
+`Scripts/parity.sh` runs the Swift and Rust cores over every fixture and thousands of
+damaged copies, and compares everything they produce, down to the bytes written back. Any
+difference is a bug in one of them until it is explained. One is explained: Swift reads a
+colon followed by a combining accent as one character and loses the field, and Rust keeps
+it.
+
+Deliberate differences are only where the new systems force them: output filenames also
+lose the characters Windows forbids, and trailing dots, which Windows drops silently.
+
 ## 12. Build and distribution
 
 **CI:** GitHub Actions on macOS runners. Build universal, run tests, produce a `.dmg`,
@@ -487,6 +544,12 @@ unfinished and a release path that has never run were the two things standing be
 owner and installing his own work. `v26.8.16` is tagged and built. Still outstanding in
 M4: README screenshots. Still outstanding before it: M2's save-selection-as-new-file and
 M3's replace. M2's column filters are **not** coming — see decision 18.
+
+**M5 — Three systems.** *(Added 2026-12-23.)* In order: the Rust core, proven against the
+Swift one; the Tauri app, brought level with the AppKit app feature by feature; builds for
+all three systems from CI. The AppKit app is retired when the new one matches it, and not
+before. The Windows and Linux builds need a person to try them before they are published;
+the development machine can run neither.
 
 **QRZ lookup (§10.4)** was asked for after M1 and does not belong to a milestone. It
 brings Preferences with it — M4's item, pulled forward because credentials need
