@@ -583,5 +583,5 @@ icons, or branding, and nothing may be named to suggest affiliation with it.
   the sandbox container, saved settings and QRZ Keychain item all start fresh. Do not add
   migration code for that — one re-entry of QRZ credentials was the accepted cost. The
   name keeps its callsign prefix because "ADIF Magic" alone sits close to "ADIF Master"
-  (§4). The GitHub repository followed, to `ww8l/adif-magic`; the local folder is still
-  `adifeditor`.
+  (§4). The GitHub repository followed, to `ww8l/adif-magic`, and the local folder
+  followed on 2026-12-23, to `~/adif-magic`.
