@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "fileAssociations": [
+      { "ext": ["adi", "adif"], "name": "ADIF Log", "mimeType": "application/x-adif" }
+    ],
+    "linux": {
+      "deb": { "files": { "/usr/share/mime/packages/com.ww8l.adifmagic.preview.xml": "linux/adif.xml" } }
+    }
+  }
+}

@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "adifmagic"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "adifmagic-core",
  "arboard",
@@ -18,6 +18,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-opener",
  "ureq",
+ "windows",
 ]
 
 [[package]]

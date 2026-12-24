@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Linux has no type of its own for ADIF, so .adi files would look like nothing in
+     particular and could not be given to any app. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-adif">
+    <comment>ADIF Log</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.adi"/>
+    <glob pattern="*.adif"/>
+  </mime-type>
+</mime-info>

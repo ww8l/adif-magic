@@ -68,6 +68,8 @@ fn new_window(app: &AppHandle, opening: Option<OpenLog>) -> tauri::Result<Webvie
     let built = window.build().inspect_err(|_| {
         lock(&state.logs).remove(&label);
     })?;
+    #[cfg(windows)]
+    end_session::watch(&built);
     show_title(&built);
     *lock(&state.front) = Some(label);
     built.show()?;
@@ -448,5 +450,81 @@ pub mod terminate {
         }
         // Set again, because AppKit may have noted which methods it had.
         application.setDelegate(Some(&delegate));
+    }
+}
+
+/// Windows asks every window before it signs out, restarts or shuts down, and tao answers
+/// yes for all of them. A window with unsaved changes says no here, and Windows then shows
+/// its name and the reason, with Cancel and "anyway" as the choices.
+#[cfg(windows)]
+pub mod end_session {
+    use super::{App, Manager, WebviewWindow, lock, name_of};
+    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+    use windows::Win32::System::Shutdown::{ShutdownBlockReasonCreate, ShutdownBlockReasonDestroy};
+    use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        WM_ENDSESSION, WM_NCDESTROY, WM_QUERYENDSESSION,
+    };
+    use windows::core::HSTRING;
+
+    const ID: usize = 0x5757_384c;
+
+    /// A window can only be watched from the thread that made it, which is the main one.
+    pub fn watch(window: &WebviewWindow) {
+        let watched = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            let Ok(handle) = watched.hwnd() else { return };
+            let data = Box::into_raw(Box::new(watched));
+            // SAFETY: the box lives until `WM_NCDESTROY`, the last message a window gets,
+            // or is taken back here if the window is not being watched after all.
+            unsafe {
+                if !SetWindowSubclass(handle, Some(answer), ID, data as usize).as_bool() {
+                    drop(Box::from_raw(data));
+                }
+            }
+        });
+    }
+
+    unsafe extern "system" fn answer(
+        handle: HWND,
+        message: u32,
+        wide: WPARAM,
+        long: LPARAM,
+        _: usize,
+        data: usize,
+    ) -> LRESULT {
+        let window = data as *mut WebviewWindow;
+        // SAFETY: `data` is the box from `watch`, freed only in the last arm.
+        unsafe {
+            match message {
+                WM_QUERYENDSESSION => {
+                    if let Some(reason) = reason(&*window) {
+                        let _ = ShutdownBlockReasonCreate(handle, &HSTRING::from(reason));
+                        return LRESULT(0);
+                    }
+                }
+                // Someone chose Cancel, or another app said no.
+                WM_ENDSESSION if wide.0 == 0 => {
+                    let _ = ShutdownBlockReasonDestroy(handle);
+                }
+                WM_NCDESTROY => {
+                    let _ = RemoveWindowSubclass(handle, Some(answer), ID);
+                    drop(Box::from_raw(window));
+                }
+                _ => {}
+            }
+            DefSubclassProc(handle, message, wide, long)
+        }
+    }
+
+    fn reason(window: &WebviewWindow) -> Option<String> {
+        let state = window.state::<App>();
+        if !state.has_unsaved(window.label()) {
+            return None;
+        }
+        let name = lock(&state.logs).get(window.label()).map(|open| name_of(&open.path))?;
+        // Windows refuses a reason of more than 256 characters.
+        let name: String = name.chars().take(100).collect();
+        Some(format!("{name} has changes that have not been saved."))
     }
 }

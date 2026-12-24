@@ -88,7 +88,52 @@ jobs:
             target/${{ matrix.target }}/release/bundle/deb/*.deb
             target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
 
-      # Last, so that a failure here still leaves packages to try.
+      # From here on a failure still leaves packages to try.
+
+      # Installs the package and opens a log the way a double-click does.
+      - name: Open a log with the installed app (Windows)
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $setup = Get-Item target/${{ matrix.target }}/release/bundle/nsis/*.exe
+          Start-Process -Wait $setup.FullName -ArgumentList /S
+          foreach ($name in 'a log.adi', 'b log.adif') {
+            $log = Join-Path $env:RUNNER_TEMP $name
+            Set-Content $log '<CALL:5>W1ABC <BAND:3>20m <EOR>'
+            Start-Process $log
+            $title = ''
+            for ($i = 0; $i -lt 60 -and $title -ne $name; $i++) {
+              Start-Sleep 1
+              $title = (Get-Process adifmagic -ErrorAction SilentlyContinue).MainWindowTitle
+            }
+            if ($title -ne $name) { throw "$name did not open: '$title'" }
+            Write-Output "opened $name"
+            Stop-Process -Name adifmagic
+            Start-Sleep 1
+          }
+
+      - name: Open a log with the installed app (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          sudo apt-get install -y xdotool libglib2.0-bin shared-mime-info desktop-file-utils
+          sudo apt-get install -y ./target/${{ matrix.target }}/release/bundle/deb/*.deb
+          cat > "$RUNNER_TEMP/open.sh" <<'END'
+          openbox & sleep 1
+          for name in 'a log.adi' 'b log.adif'; do
+            log="$RUNNER_TEMP/$name"
+            echo '<CALL:5>W1ABC <BAND:3>20m <EOR>' >"$log"
+            gio info -a standard::content-type "$log" | grep application/x-adif
+            gio open "$log"
+            timeout 60 xdotool search --sync --onlyvisible --name "^$name\$"
+            echo "opened $name"
+            pkill -x adifmagic
+            sleep 1
+          done
+          END
+          xvfb-run -a dbus-run-session -- sh -e "$RUNNER_TEMP/open.sh"
+
       - name: Drive the real window
         timeout-minutes: 12
         run: |

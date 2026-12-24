@@ -59,9 +59,12 @@ AppKit app, which still ships.
   after the cell being typed in is committed, and row numbers travel with a revision.
 - **On the Mac the menu owns the shortcuts; elsewhere the page does** (`KEYS` in
   `common.js`). Doing both does everything twice. The Windows and Linux half is untried by hand.
-- **Tauri obeys `terminate:` without asking**, so Quit in the Dock or logging out would have
-  lost unsaved work. `windows::terminate` adds the missing delegate method. Windows logoff
-  has the same hole and it is still open.
+- **Tauri obeys the system's "quit now" without asking**, on every system. On the Mac
+  `windows::terminate` adds the missing delegate method; on Windows `windows::end_session`
+  answers `WM_QUERYENDSESSION`, which tao skips. Linux sign-out is untried.
+- **`.adi` files are registered per system**, in `tauri.windows.conf.json` and
+  `tauri.linux.conf.json`, and on the Mac in `Info.plist`. Linux has no ADIF type of its own,
+  so the `.deb` brings one (`linux/adif.xml`). An AppImage installs nothing, so it cannot.
 - **A Mac delivers the file that launched the app before `setup` runs.** `Early` in
   `main.rs` holds it. The scripted test passes files as arguments and cannot see this.
 - **Menu items go to the last window that had the keyboard**, not the one that has it now;
@@ -86,6 +89,8 @@ AppKit app, which still ships.
   First green on Windows and Linux 2026-12-24; nobody has yet used either by hand.
 - **The window test must wait for results, never for a fixed time.** GitHub's machines are
   many times slower than this one, and a late shortcut looks exactly like a dead one.
+  On this Mac a covered window is not drawn, so its second half fails as "hidden" if
+  something is in front.
 
 **M1 is complete, the owner has used it, and it has now shipped.** The QRZ lookup (§10.4)
 landed after M1, on the owner's request, and is the reason this app can reach the network

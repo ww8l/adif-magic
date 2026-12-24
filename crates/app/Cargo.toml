@@ -1,6 +1,6 @@
 [package]
 name = "adifmagic"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
@@ -32,6 +32,7 @@ objc2-app-kit = { version = "0.3", features = ["NSApplication"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "3.6", features = ["windows-native"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Shutdown", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }

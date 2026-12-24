@@ -117,6 +117,8 @@ fn main() {
             ui_test::test_windows,
             #[cfg(feature = "ui-test")]
             ui_test::test_eval,
+            #[cfg(all(feature = "ui-test", windows))]
+            ui_test::test_sign_out,
             #[cfg(all(feature = "ui-test", target_os = "macos"))]
             ui_test::test_key,
             #[cfg(all(feature = "ui-test", target_os = "macos"))]

@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "fileAssociations": [
+      { "ext": ["adi", "adif"], "name": "WW8L.ADIFMagicPreview.Log", "description": "ADIF Log" }
+    ]
+  }
+}

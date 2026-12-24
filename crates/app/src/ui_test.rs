@@ -176,6 +176,35 @@ pub fn test_eval(app: AppHandle, label: String, script: String) {
     app.get_webview_window(&label).expect("a window of that name").eval(script).unwrap();
 }
 
+/// Asks a window whether Windows may sign out, then says that it will not after all.
+/// Answers with the reason for a no.
+#[cfg(windows)]
+#[tauri::command(async)]
+pub fn test_sign_out(window: tauri::WebviewWindow) -> Option<String> {
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::System::Shutdown::ShutdownBlockReasonQuery;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        ENDSESSION_LOGOFF, SendMessageW, WM_ENDSESSION, WM_QUERYENDSESSION,
+    };
+    use windows::core::PWSTR;
+
+    let handle = window.hwnd().unwrap();
+    let why = LPARAM(ENDSESSION_LOGOFF as isize);
+    // SAFETY: plain messages to a window that exists, and a buffer of the length given.
+    unsafe {
+        let yes = SendMessageW(handle, WM_QUERYENDSESSION, Some(WPARAM(0)), Some(why)).0 != 0;
+        let mut text = [0u16; 300];
+        let mut length = text.len() as u32;
+        let reason = ShutdownBlockReasonQuery(handle, Some(PWSTR(text.as_mut_ptr())), &mut length);
+        SendMessageW(handle, WM_ENDSESSION, Some(WPARAM(0)), Some(why));
+        if yes {
+            return None;
+        }
+        reason.expect("a reason for the no");
+        Some(PWSTR(text.as_mut_ptr()).to_string().unwrap())
+    }
+}
+
 /// What a menu item says, and whether it can be chosen.
 #[tauri::command(async)]
 pub fn test_menu(app: AppHandle, id: String) -> (String, bool) {

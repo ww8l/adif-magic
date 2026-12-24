@@ -220,6 +220,22 @@
     $("done").click();
     same("nothing is left changed", await dirty(), false);
 
+    // Signing out of Windows
+    if (navigator.platform.startsWith("Win")) {
+      const signOut = () => invoke("test_sign_out");
+      const no = "log.adi has changes that have not been saved.";
+      same("signing out is fine with nothing to lose", await signOut(), null);
+      field = await open(0, "CALL");
+      type(field, "W1AW");
+      await until("signing out to be held for a cell being typed in", async () => (await signOut()) === no);
+      key(field, "Enter");
+      await until("the edit", () => text(0, "CALL") === "W1AW");
+      same("signing out is held for an edit, with the reason", await signOut(), no);
+      await action("undo");
+      await until("the undo", () => text(0, "CALL") === "W1ABC");
+      same("and fine again once there is none", await signOut(), null);
+    }
+
     // The menu bar, by its shortcuts (Mac)
     if (navigator.platform.startsWith("Mac")) {
       const menu = (id) => invoke("test_menu", { id });
