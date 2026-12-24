@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="settings.js"></script>
+</head>
+<body class="settings">
+<form id="qrz">
+  <h2>QRZ callsign lookup</h2>
+  <p>Needs a QRZ XML subscription, which QRZ bills you for. With no password here the app makes no network connections at all, and everything else works as it is.</p>
+  <label><span>Username</span><input id="username" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
+  <label><span>Password</span><input id="password" type="password" autocomplete="off"></label>
+  <div class="buttons"><button id="save" class="primary">Save</button><button type="button" id="remove">Remove</button></div>
+  <p id="status" role="status"></p>
+</form>
+<hr>
+<section>
+  <h2>POTA</h2>
+  <label class="check"><input id="my-sig" type="checkbox"> Also write MY_SIG = POTA</label>
+  <p>POTA does not need MY_SIG. It reads the park reference from MY_SIG_INFO.</p>
+</section>
+</body>
+</html>

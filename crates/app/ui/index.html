@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WW8L ADIF Magic</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="welcome" hidden>
+  <h1>WW8L ADIF Magic</h1>
+  <p>Open a log to edit it, or drop one on this window.</p>
+  <button id="open" class="primary">Open a Log…</button>
+  <section id="recent" hidden>
+    <h2>Recent</h2>
+    <ul></ul>
+  </section>
+</main>
+
+<div id="log" hidden>
+  <div id="toolbar" role="toolbar" aria-label="Tools">
+    <button data-action="pota" title="Write a log stamped with a park reference, or one file per park for an n-fer">POTA</button>
+    <button data-action="duplicates" title="Find QSOs that repeat, and delete the repeats">Dedupe</button>
+    <button data-action="qrz" title="Fill empty name, location and zone fields from QRZ, for the selected QSOs or the whole log">QRZ</button>
+    <span id="count"></span>
+  </div>
+  <div id="banner" role="status" hidden><span aria-hidden="true">⚠</span><span id="warning"></span></div>
+  <form id="findbar" role="search" hidden>
+    <input id="find" type="text" placeholder="Find in log" aria-label="Find in log" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <input id="replacement" type="text" placeholder="Replace with" aria-label="Replace with" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <button type="button" id="replace" title="Replace in the selected QSOs, then find the next match">Replace</button>
+    <button type="button" id="replace-all" title="Replace in every QSO that matches">All</button>
+    <span id="found" role="status"></span>
+    <span class="gap"></span>
+    <button type="button" id="previous" title="Previous match" aria-label="Previous match">‹</button>
+    <button type="button" id="next" title="Next match" aria-label="Next match">›</button>
+    <button type="button" id="done">Done</button>
+  </form>
+  <div id="grid" role="grid" aria-multiselectable="true" aria-label="QSOs" tabindex="0">
+    <div id="header" role="row"></div>
+    <div id="body" role="rowgroup"></div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

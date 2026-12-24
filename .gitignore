@@ -19,3 +19,4 @@ CLAUDE.local.md
 
 # Rust
 /target/
+/crates/app/gen/

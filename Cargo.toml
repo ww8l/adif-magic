@@ -1,3 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core"]
+members = ["crates/core", "crates/app"]
+# Plain `cargo test` stays free of the web view's build requirements. The app needs
+# `--workspace` or `-p adifmagic`.
+default-members = ["crates/core"]

@@ -1,0 +1,37 @@
+[package]
+name = "adifmagic"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+description = "WW8L ADIF Magic: an ADIF log editor for macOS, Windows and Linux."
+
+[features]
+# Lets Scripts/ui-test.sh drive the real windows. Never on in a build anyone runs.
+ui-test = []
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+adifmagic-core = { path = "../core" }
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = "2.13"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-opener = "2.7"
+# The one connection (DESIGN.md §6.5). Used in network.rs and nowhere else.
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+
+# Each system's own password store, and no fallback to a file.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6", features = ["apple-native"] }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust"] }
