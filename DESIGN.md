@@ -101,6 +101,11 @@ Save and Revert, recent files, and most of a spreadsheet. All of that now has to
 and some of it will feel less like a Mac app. "No dependencies, ever" is gone too: Tauri
 brings a large tree of outside packages that has to be kept current.
 
+**The sandbox goes too.** The AppKit app runs in Apple's; the new one does not, on any
+system. What holds §6.5 up in its place: the page's content policy lets it connect to
+nothing, it may call only this app's own commands, and the one file that opens a socket
+refuses any address but QRZ's.
+
 **What it does not give up.** Every principle in §6. A second app, native on the Mac and
 something else elsewhere, was considered and turned down: every feature and every fix would
 have to be made twice, and two parsers that must agree about a log are two chances to
@@ -202,8 +207,10 @@ crates/core/              No UI, no sockets. Every rule about the data.
 ├── pota                  Stamp, split, filenames, where outputs may land
 ├── qrz/                  Session, mapping, proposals. `Transport` is the network seam
 └── files                 Atomic writes
-crates/app/               Not built yet. Tauri: windows, menus, undo, credentials,
-                          and the one implementation of `Transport`
+├── log                   One open log: undo, dirty state, column order, find
+crates/app/               Tauri: windows, menus, dialogs, wording, credentials,
+├── src/network           the one implementation of `Transport`
+└── ui/                   and the page: plain HTML, CSS and JavaScript, no build step
 ```
 
 The Swift layout, for as long as the AppKit app exists:

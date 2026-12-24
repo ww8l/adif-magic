@@ -12,7 +12,9 @@ No Xcode on this machine — Command Line Tools only. That is a deliberate choic
 a gap to fix (see "Decisions taken" below).
 
 ```
-cargo test                      the Rust core's suite
+cargo test                      the Rust core's suite (`--workspace` adds the app's)
+Scripts/preview.sh              build the new app at target/WW8L ADIF Magic Preview.app
+Scripts/ui-test.sh              drive the new app's real window; takes the keyboard
 Scripts/parity.sh [count] [seed]   compare the Rust and Swift cores, byte for byte
 swift build                     compile
 Scripts/test.sh                 run the suite
@@ -40,13 +42,33 @@ already set here; a fresh clone needs `git config core.hooksPath .githooks`.
 
 ## Where things stand
 
-*Last updated 2026-12-23.*
+*Last updated 2026-12-24.*
 
 **The move to three systems has started** (2026-12-23, decision 20, M5). `crates/core` is
 the Swift ADIFKit, POTAKit and QRZKit in Rust: complete, tested, and in agreement with the
-Swift versions over tens of thousands of damaged files. **There is no Tauri app yet**; that
-is next, and with it the QRZ `Transport`, credential storage and undo, none of which the
-core has. Everything below this paragraph describes the AppKit app, which still ships.
+Swift versions over tens of thousands of damaged files. `crates/app` is the Tauri app
+(2026-12-24): everything the AppKit app does, for the owner to try before anything else
+happens. Next is CI builds for three systems. Everything after this list describes the
+AppKit app, which still ships.
+
+- **The preview has its own name and identifier** (`com.ww8l.adifmagic.preview`), so it sits
+  beside the shipping app and shares nothing with it. Both change in `tauri.conf.json` when
+  the AppKit app retires.
+- **`ui/` has no build step and no npm.** The page decides nothing about the data: every
+  command answers with the whole view and the page draws it. Commands run in turn, each
+  after the cell being typed in is committed, and row numbers travel with a revision.
+- **On the Mac the menu owns the shortcuts; elsewhere the page does** (`KEYS` in
+  `common.js`). Doing both does everything twice. The Windows and Linux half is untried.
+- **Tauri obeys `terminate:` without asking**, so Quit in the Dock or logging out would have
+  lost unsaved work. `windows::terminate` adds the missing delegate method. Windows logoff
+  has the same hole and it is still open.
+- **A Mac delivers the file that launched the app before `setup` runs.** `Early` in
+  `main.rs` holds it. The scripted test passes files as arguments and cannot see this.
+- **Menu items go to the last window that had the keyboard**, not the one that has it now;
+  a panel or another app in front made commands vanish.
+- **A second copy of the app is not prevented** on Windows and Linux, where opening a file
+  starts one. Two on one file are caught at save, by the changed-on-disk question.
+- **Not yet tried:** a live QRZ lookup from the new app, and the system's own file panels.
 
 - **A change to what the data means goes in both cores** until the Swift app is retired.
   `Scripts/parity.sh` fails if it only went in one.
