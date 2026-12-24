@@ -20,6 +20,7 @@ pub struct Items {
     recent: Submenu<Wry>,
     /// What the items say now, so that typing does not rewrite the menu bar.
     shown: Mutex<HashMap<&'static str, (String, bool)>>,
+    turns: Mutex<HashMap<String, u64>>,
 }
 
 /// Id, title, and the shortcut on every system. Shift and Alt come after the main key.
@@ -160,7 +161,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     menu.append(&Submenu::with_items(app, "Help", true, &[&about])?)?;
 
     app.set_menu(menu)?;
-    app.manage(Items { by_id, recent, shown: Mutex::default() });
+    app.manage(Items { by_id, recent, shown: Mutex::default(), turns: Mutex::default() });
     show_recent(app)
 }
 
@@ -183,6 +184,9 @@ pub fn show_recent(app: &AppHandle) -> tauri::Result<()> {
 /// What the page in front knows and the menu does not.
 #[derive(Clone, Copy, Debug, Default, serde::Deserialize)]
 pub struct Context {
+    /// Counts up. Commands run side by side, so an older one can arrive second, and would
+    /// leave the menu describing what was true before.
+    turn: u64,
     /// Text is being typed, so the editing items mean the text.
     pub text: bool,
     pub selection: bool,
@@ -196,12 +200,20 @@ pub fn refresh(window: &WebviewWindow, context: Context) {
     if lock(&state.front).as_deref() != Some(window.label()) {
         return;
     }
+    let items = app.state::<Items>();
+    // Held to the end, so that two of these cannot interleave.
+    let mut turns = lock(&items.turns);
+    let latest = turns.entry(window.label().into()).or_default();
+    if context.turn < *latest {
+        return;
+    }
+    *latest = context.turn;
     let held = state.log(window.label());
     let (undo, redo) = match &held {
         Some(open) => (open.log.undo_name(), open.log.redo_name()),
         None => (None, None),
     };
-    let Context { text, selection, modal } = context;
+    let Context { text, selection, modal, .. } = context;
     let grid = held.is_some() && !modal;
     let mut wanted: Vec<(&'static str, String, bool)> = Vec::new();
     for (id, title, keys) in ITEMS {
@@ -217,7 +229,6 @@ pub fn refresh(window: &WebviewWindow, context: Context) {
     }
     drop(held);
 
-    let items = app.state::<Items>();
     let mut shown = lock(&items.shown);
     for (id, title, enabled) in wanted {
         let now = (title, enabled);

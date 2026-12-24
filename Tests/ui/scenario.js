@@ -201,6 +201,8 @@
       click(1);
       await pause(80);
       same("nothing to undo is greyed out", await menu("undo"), ["Undo", false]);
+      await invoke("context", { context: { turn: 0, text: true, selection: false, modal: false } });
+      same("the menu ignores old news", await menu("undo"), ["Undo", false]);
       await command("\u0008");
       same("Command-Delete deletes one row, once", $("count").textContent, "2 QSOs");
       same("Undo says what it will undo", await menu("undo"), ["Undo Delete QSO", true]);
@@ -225,8 +227,21 @@
       $("done").click();
       field = await open(0, "CALL");
       type(field, "W1AW");
+      // The menu bar follows the page by up to 25 ms on a busy machine, and drops a
+      // shortcut whose item is still grey. No hand is that quick; this script is.
+      await until("Undo to be on for the cell", async () => (await menu("undo"))[1]);
       await command("z");
       same("Command-Z in a cell undoes the typing", field.value, "W1ABC");
+      await command("Z", { shift: true });
+      same("Shift-Command-Z in a cell brings it back", field.value, "W1AW");
+      for (const letter of "/QRP") document.execCommand("insertText", false, letter);
+      await command("z");
+      same("a run of typing is one step", field.value, "W1AW");
+      await command("z");
+      await command("z");
+      await command("z");
+      same("undoing past the start leaves the cell, the find bar and the keyboard alone",
+        [field.value, $("replacement").value, document.activeElement === field], ["W1ABC", "abcabc", true]);
       key(field, "Escape");
       await pause(80);
       same("and none of that is left behind", await dirty(), false);
@@ -250,6 +265,14 @@
       await command("z");
       same("and undo puts it back in its place", columns(), before);
     }
+
+    // The shortcuts of Windows and Linux. The page's half of them, at least.
+    const { shortcutFor } = await import("./common.js");
+    const ctrl = (key, more = {}) => shortcutFor(new KeyboardEvent("keydown", { key, ctrlKey: true, ...more }));
+    same("Ctrl shortcuts mean what the menu says",
+      [ctrl("s"), ctrl("S", { shiftKey: true }), ctrl("z"), ctrl("Z", { shiftKey: true }), ctrl("y"),
+        ctrl("Backspace"), ctrl("e"), shortcutFor(new KeyboardEvent("keydown", { key: "s" }))],
+      ["save", "save-as", "undo", "redo", "redo", "delete", null, null]);
 
     // Duplicates
     await action("select-all");

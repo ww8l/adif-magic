@@ -93,7 +93,7 @@ export async function editText(id) {
   const selected = field.value.slice(field.selectionStart, field.selectionEnd);
   const secret = field.type === "password";
   if (id === "select-all") field.select();
-  else if (id === "undo" || id === "redo") document.execCommand(id);
+  else if (id === "undo" || id === "redo") stepText(field, id);
   else if (id === "delete") document.execCommand("delete");
   else if ((id === "copy" || id === "cut") && selected && !secret) {
     await invoke("clipboard_write", { text: selected });
@@ -103,6 +103,58 @@ export async function editText(id) {
     const text = (await invoke("clipboard_read")).replace(/\s*[\r\n]+\s*/g, " ");
     if (text && textField() === field) document.execCommand("insertText", false, text);
   }
+}
+
+// Undo inside a text field. The web view has its own, but keeps one list for the whole
+// page: undoing in a cell could undo old typing in the find bar instead, and take the
+// keyboard there. Here each field has a list, which ends when the field does.
+
+const histories = new WeakMap();
+
+/** A field's history, begun again if something other than typing changed the value. */
+function historyOf(field) {
+  let history = histories.get(field);
+  if (history?.now !== field.value) {
+    history = { now: field.value, past: [], future: [], kind: null, when: 0 };
+    histories.set(field, history);
+  }
+  return history;
+}
+
+document.addEventListener("focusin", () => { if (textField()) historyOf(textField()); });
+document.addEventListener("input", ({ target, inputType, data, isComposing, timeStamp }) => {
+  const history = histories.get(target);
+  if (!history || history.now === target.value) return;
+  // A run of typing, or of deleting, is one step. A paste is a step of its own.
+  const small = isComposing || (data?.length ?? 1) <= 1;
+  const kind = small && /^(insert(Composition)?Text|delete)/.test(inputType) ? inputType : null;
+  const same = kind && kind === history.kind && (isComposing || timeStamp - history.when < 1000);
+  if (!same) history.past.push(history.now);
+  Object.assign(history, { now: target.value, future: [], kind, when: timeStamp });
+}, true);
+
+function stepText(field, id) {
+  const history = historyOf(field);
+  const [from, to] = id === "undo" ? [history.past, history.future] : [history.future, history.past];
+  if (!from.length) return;
+  const was = history.now;
+  to.push(was);
+  history.now = field.value = from.pop();
+  history.kind = null;
+  // The caret goes to the end of what changed.
+  let tail = 0;
+  const most = Math.min(was.length, field.value.length);
+  while (tail < most && was.at(-1 - tail) === field.value.at(-1 - tail)) tail += 1;
+  field.setSelectionRange(field.value.length - tail, field.value.length - tail);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+let turn = 0;
+/** Tells the menu bar what can be done now. Numbered, because these can overtake. */
+export function tellMenu(selection = false) {
+  turn += 1;
+  const context = { turn, text: textField() !== null, selection, modal: modalOpen() };
+  return invoke("context", { context });
 }
 
 // Shortcuts on Windows and Linux, where the page gets the keys and the menu does not.
@@ -122,12 +174,16 @@ export function shortcutFor(event) {
   return KEYS[keys + event.key.toLowerCase()] ?? null;
 }
 
-export function useShortcuts() {
+const RUST_DOES = new Set(["open", "close", "settings", "quit"]);
+
+/** `act` gets the page's own items directly, which keeps quick ones in order. */
+export function useShortcuts(act) {
   document.addEventListener("keydown", (event) => {
     const id = shortcutFor(event);
     if (!id) return;
     event.preventDefault();
-    invoke("menu_action", { id });
+    if (RUST_DOES.has(id)) invoke("menu_action", { id });
+    else act(id);
   });
 }
 

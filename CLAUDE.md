@@ -66,6 +66,9 @@ AppKit app, which still ships.
   `main.rs` holds it. The scripted test passes files as arguments and cannot see this.
 - **Menu items go to the last window that had the keyboard**, not the one that has it now;
   a panel or another app in front made commands vanish.
+- **The web view keeps one undo list for every text field on the page.** Undo in a cell
+  could undo old typing in the hidden find bar and take the keyboard with it. `stepText`
+  in `common.js` gives each field its own; do not go back to `execCommand("undo")`.
 - **A second copy of the app is not prevented** on Windows and Linux, where opening a file
   starts one. Two on one file are caught at save, by the changed-on-disk question.
 - **Not yet tried:** a live QRZ lookup from the new app, and the system's own file panels.

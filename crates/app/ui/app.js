@@ -3,7 +3,8 @@
 import * as grid from "./grid.js";
 import { duplicates, pota, qrz } from "./commands.js";
 import {
-  $, ask, editText, invoke, listen, make, modalOpen, showProblem, textField, useShortcuts,
+  $, ask, editText, invoke, listen, make, modalOpen, showProblem, tellMenu as sayWhatIsPossible,
+  textField, useShortcuts,
 } from "./common.js";
 
 let view = null;
@@ -72,12 +73,7 @@ async function load() {
 /** Undo in the find bar means the log: a replace is done from there. */
 const inFindBar = () => $("findbar").contains(document.activeElement);
 
-function tellMenu() {
-  const context = {
-    text: textField() !== null, selection: grid.selection.size > 0, modal: modalOpen(),
-  };
-  invoke("context", { context });
-}
+const tellMenu = () => sayWhatIsPossible(grid.selection.size > 0);
 
 // Editing
 
@@ -305,5 +301,5 @@ window.addEventListener("unhandledrejection", (event) => showProblem(event.reaso
 await listen("action", act);
 await listen("opened", () => inTurn(load));
 const { mac } = await load();
-if (!mac) useShortcuts();
+if (!mac) useShortcuts(act);
 tellMenu();

@@ -1,4 +1,4 @@
-import { $, editText, invoke, listen, modalOpen, showProblem, textField, useShortcuts } from "./common.js";
+import { $, editText, invoke, listen, showProblem, tellMenu, useShortcuts } from "./common.js";
 
 function show(preferences) {
   $("username").value = preferences.username;
@@ -9,8 +9,6 @@ function show(preferences) {
 }
 
 const tryTo = (act) => act().catch(showProblem);
-const tellMenu = () =>
-  invoke("context", { context: { text: textField() !== null, selection: false, modal: modalOpen() } });
 
 $("qrz").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -23,10 +21,11 @@ $("my-sig").addEventListener("change", () =>
   tryTo(() => invoke("set_write_my_sig", { on: $("my-sig").checked })));
 
 for (const event of ["focusin", "focusout"]) document.addEventListener(event, () => setTimeout(tellMenu));
-window.addEventListener("focus", tellMenu);
+window.addEventListener("focus", () => tellMenu());
 
 const { mac } = await invoke("screen");
-if (!mac) useShortcuts();
-await listen("action", (id) => tryTo(() => editText(id)));
+const act = (id) => tryTo(() => editText(id));
+if (!mac) useShortcuts(act);
+await listen("action", act);
 show(await invoke("preferences"));
 tellMenu();
