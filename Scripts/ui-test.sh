@@ -17,6 +17,8 @@ SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$SCRATCH"' EXIT INT TERM
 # The app reports the real path; on a Mac the temporary folder is behind a link.
 SCRATCH="$(cd "$SCRATCH" && pwd -P)"
+# A Windows program does not know the shell's own way of writing paths.
+if command -v cygpath >/dev/null; then SCRATCH="$(cygpath -m "$SCRATCH")"; fi
 mkdir "$SCRATCH/out"
 
 printf '%s\n%s\n%s\r\n%s\n%s\n' \

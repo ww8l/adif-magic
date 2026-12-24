@@ -23,6 +23,6 @@
   "bundle": {
     "active": true,
     "icon": ["icons/icon.png", "icons/icon.ico"],
-    "macOS": { "minimumSystemVersion": "14.0" }
+    "macOS": { "minimumSystemVersion": "14.0", "signingIdentity": "-" }
   }
 }
