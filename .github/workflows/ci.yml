@@ -23,6 +23,13 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+  # release.yml builds what ships through here, so that it passes the same checks.
+  workflow_call:
+    inputs:
+      version:
+        description: The number to stamp on the packages
+        type: string
+        required: true
 
 # Nothing here needs a token. Building and testing reads the checkout and writes nothing
 # back, so the job takes the least it can rather than inheriting the repository default —
@@ -73,9 +80,12 @@ jobs:
 
       - name: Package
         working-directory: crates/app
+        env:
+          VERSION: ${{ inputs.version || '0.0.0' }}
         run: |
           [ "$RUNNER_OS" != macOS ] || rustup target add aarch64-apple-darwin x86_64-apple-darwin
           npx --yes @tauri-apps/cli@2.13.1 build --ci --target ${{ matrix.target }} \
+            --config "{\"version\":\"$VERSION\"}" \
             --bundles ${{ matrix.bundles }} -- --locked
 
       - uses: actions/upload-artifact@v4
@@ -91,6 +101,32 @@ jobs:
       # From here on a failure still leaves packages to try.
 
       # Installs the package and opens a log the way a double-click does.
+      - name: Open a log with the installed app (macOS)
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        env:
+          VERSION: ${{ inputs.version || '0.0.0' }}
+        run: |
+          app="/Applications/WW8L ADIF Magic.app"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/dmg" \
+            target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+          ditto "$RUNNER_TEMP/dmg/WW8L ADIF Magic.app" "$app"
+          hdiutil detach "$RUNNER_TEMP/dmg"
+          codesign --verify --strict --deep "$app"
+          lipo "$app/Contents/MacOS/adifmagic" -verify_arch arm64 x86_64
+          [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION" ]
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+          for name in 'a log.adi' 'b log.adif'; do
+            echo '<CALL:5>W1ABC <BAND:3>20m <EOR>' >"$RUNNER_TEMP/$name"
+            open "$RUNNER_TEMP/$name"
+            # Reading a window's title needs a permission; the list of recent logs does not.
+            recent="$HOME/Library/Application Support/com.ww8l.adifmagic/settings.json"
+            for i in $(seq 60); do grep -qs "$name" "$recent" && break; sleep 1; done
+            grep -q "$name" "$recent"
+            echo "opened $name"
+          done
+          pkill -x adifmagic
+
       - name: Open a log with the installed app (Windows)
         if: runner.os == 'Windows'
         timeout-minutes: 5
@@ -144,8 +180,11 @@ jobs:
             Scripts/ui-test.sh
           fi
 
+  # The AppKit app, which shipped until 26.12.21. Its core is still what parity compares
+  # the Rust one against.
   build-and-test:
-    name: macOS
+    name: AppKit app
+    if: ${{ !inputs.version }}
     runs-on: macos-latest
 
     # Not a guess at how long the job takes — a cap on how much a *stuck* job can cost.

@@ -1,17 +1,16 @@
 #!/bin/sh
 #
-# Builds the new app (decision 20) as a Mac app to try, at target/WW8L ADIF Magic Preview.app.
-# For this Mac only: real packages for three systems come with their CI.
+# Builds the new app (decision 20) as a Mac app to try, at target/WW8L ADIF Magic.app.
+# For this Mac only: real packages for three systems come from CI.
 #
-# It has its own name and identifier, so it sits beside the app that ships and shares no
-# settings with it.
+# It is the same app to macOS as the released one, and shares its settings.
 #
 # Usage: Scripts/preview.sh
 
 set -eu
 cd "$(dirname "$0")/.."
 
-APP="target/WW8L ADIF Magic Preview.app"
+APP="target/WW8L ADIF Magic.app"
 PLIST="$APP/Contents/Info.plist"
 
 cargo build --locked --release -p adifmagic

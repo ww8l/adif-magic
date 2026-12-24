@@ -1,8 +1,8 @@
 # WW8L ADIF Magic — working context
 
-An ADIF log editor for amateur radio, with POTA-specific tools. Today it is a native macOS
-app; it is being rebuilt as one Tauri app for macOS, Windows and Linux (decision 20). The
-rebuild lives in `crates/` and the shipping app in `Sources/`.
+An ADIF log editor for amateur radio, with POTA-specific tools. It is one Tauri
+app for macOS, Windows and Linux (decision 20), in `crates/`. `Sources/` holds the AppKit app
+it replaced, which no longer ships.
 `DESIGN.md` is the specification and the authority. This file exists so the
 non-negotiable parts stay in context across sessions.
 
@@ -13,15 +13,13 @@ a gap to fix (see "Decisions taken" below).
 
 ```
 cargo test                      the Rust core's suite (`--workspace` adds the app's)
-Scripts/preview.sh              build the new app at target/WW8L ADIF Magic Preview.app
+Scripts/preview.sh              build the app at target/WW8L ADIF Magic.app
 Scripts/ui-test.sh              drive the new app's real window; takes the keyboard
 Scripts/parity.sh [count] [seed]   compare the Rust and Swift cores, byte for byte
 swift build                     compile
 Scripts/test.sh                 run the suite
 Scripts/ci-local.sh             both suites, parity and the bundle; what the pre-push hook runs
-Scripts/bundle.sh               build .build/WW8L ADIF Magic.app and launch it from there
-Scripts/bundle.sh release       universal arm64 + x86_64, plus the .dmg — what ships
-MARKETING_VERSION=26.8.16 Scripts/bundle.sh release    stamp a version (CI sets this)
+Scripts/bundle.sh               build the old AppKit app at .build/WW8L ADIF Magic.app
 ```
 
 `swift build` alone produces a bare executable, which is not a Mac app: the document
@@ -44,16 +42,20 @@ already set here; a fresh clone needs `git config core.hooksPath .githooks`.
 
 *Last updated 2026-12-24.*
 
-**The move to three systems has started** (2026-12-23, decision 20, M5). `crates/core` is
-the Swift ADIFKit, POTAKit and QRZKit in Rust: complete, tested, and in agreement with the
-Swift versions over tens of thousands of damaged files. `crates/app` is the Tauri app
-(2026-12-24): everything the AppKit app does, for the owner to try before anything else
-happens. CI builds it for three systems. Everything after this list describes the
-AppKit app, which still ships.
+**The Tauri app is the app from 26.12.24 on**, on macOS, Windows and Linux (decision 20). The
+owner used it on Linux and Windows and ruled that it replaces the AppKit app on the Mac too.
+`crates/core` is the Swift ADIFKit, POTAKit and QRZKit in Rust, in agreement with them over
+tens of thousands of damaged files. Everything after this list describes the AppKit app.
 
-- **The preview has its own name and identifier** (`com.ww8l.adifmagic.preview`), so it sits
-  beside the shipping app and shares nothing with it. Both change in `tauri.conf.json` when
-  the AppKit app retires.
+- **Releasing:** push a `vYY.M.D` tag on `main`. `release.yml` builds all three through
+  `ci.yml`, so what ships passes the same checks, and leaves a draft. The tag is the only
+  place the number is written; `Cargo.toml` says 0.0.0. Packages allow three parts, so
+  `v26.8.3.1` still calls itself 26.8.3 inside.
+- **The Mac app is no longer sandboxed.** The AppKit app was. Saving writes a temporary file
+  beside the log, which a sandbox forbids. §6.5 now rests on the page's content rules and
+  on `network.rs` being the only code that connects.
+- **The previews were a separate app** (`com.ww8l.adifmagic.preview`). The `.deb` replaces the
+  preview's, because both own `/usr/bin/adifmagic`.
 - **`ui/` has no build step and no npm.** The page decides nothing about the data: every
   command answers with the whole view and the page draws it. Commands run in turn, each
   after the cell being typed in is committed, and row numbers travel with a revision.
@@ -76,7 +78,7 @@ AppKit app, which still ships.
   starts one. Two on one file are caught at save, by the changed-on-disk question.
 - **Not yet tried:** a live QRZ lookup from the new app, and the system's own file panels.
 
-- **A change to what the data means goes in both cores** until the Swift app is retired.
+- **A change to what the data means goes in both cores** for as long as the Swift one is kept.
   `Scripts/parity.sh` fails if it only went in one.
 - **Rust's defaults are not Foundation's.** U+200B is whitespace to Foundation and not to
   Rust, `é` sorts beside `e`, and `Jörg` matches itself in either encoding. All of that is

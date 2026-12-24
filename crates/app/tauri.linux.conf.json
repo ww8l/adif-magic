@@ -4,7 +4,11 @@
       { "ext": ["adi", "adif"], "name": "ADIF Log", "mimeType": "application/x-adif" }
     ],
     "linux": {
-      "deb": { "files": { "/usr/share/mime/packages/com.ww8l.adifmagic.preview.xml": "linux/adif.xml" } }
+      "deb": {
+        "files": { "/usr/share/mime/packages/com.ww8l.adifmagic.xml": "linux/adif.xml" },
+        "conflicts": ["ww8l-adif-magic-preview"],
+        "replaces": ["ww8l-adif-magic-preview"]
+      }
     }
   }
 }

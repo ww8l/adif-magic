@@ -1,25 +1,15 @@
 name: Release
 
-# Builds the universal .app, packages the .dmg, and attaches it to a DRAFT release.
+# Builds the app for macOS, Windows and Linux and attaches the packages to a DRAFT release.
 #
-# Two triggers, and the difference matters:
+#   * A vYY.M.D tag is the real thing.
+#   * workflow_dispatch is a dry run: the same build and checks, with the packages kept as
+#     artifacts of the run and no release made.
 #
-#   * A vYY.M.D tag — the real thing. Publishes a draft release with the .dmg attached.
-#   * workflow_dispatch — a dry run. Builds and verifies exactly the same way, but
-#     uploads the .dmg as a workflow artifact and creates no release, so the pipeline can
-#     be proven without spending a version number on it.
-#
-# Prove it with a dispatch before the first tag. A workflow debugged by pushing tags
-# costs a billed run and a burned version per mistake, and the tag cannot be reused.
-#
-# Versions are CalVer, matching the other project on this machine: vYY.M.D, no zero
-# padding — v26.8.3 for August 3rd, v26.8.13 for the 13th. The version is not validated
-# against the runner's date on purpose: a release cut on one day and tagged the next is
-# normal and should not fail the build.
-
-# `*` matches any character except `/`, so this is wider than it looks: a same-day second
-# release tagged v26.8.16.1 already fires it, no widening needed. So does anything else
-# shaped v<x>.<y>.<z>, which is why the tag you push is the tag that ships.
+# Versions are CalVer with no zero padding: v26.8.3 for August 3rd. The number is not
+# checked against the date, because a release cut one day and tagged the next is normal. A
+# second release on one day takes a fourth part, v26.8.3.1. Packages allow only three, so
+# the app itself then still says 26.8.3.
 on:
   push:
     tags:
@@ -27,137 +17,68 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
-# Releases are not superseded the way CI runs are — cancelling one halfway leaves a draft
-# with no asset attached. Queue instead.
+# Cancelling one halfway leaves a draft with files missing. Queue instead.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: macOS universal
-    runs-on: macos-latest
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      stamp: ${{ steps.version.outputs.stamp }}
+    steps:
+      - id: version
+        run: |
+          # A dry run says 0.0.1, which nobody could take for a release.
+          version=0.0.1
+          [ "$GITHUB_REF_TYPE" != tag ] || version="${GITHUB_REF_NAME#v}"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$'
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "stamp=$(echo "$version" | cut -d. -f1-3)" >>"$GITHUB_OUTPUT"
 
-    # A cap on a stuck job, not an estimate. The full release build is ~71s locally.
-    timeout-minutes: 20
+  build:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ needs.version.outputs.stamp }}
 
+  # A draft, never published outright: it leaves room to try the packages before anyone
+  # else can download them.
+  draft:
+    name: Draft release
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      STAMP: ${{ needs.version.outputs.stamp }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Identify the toolchain
-        run: |
-          swift --version
-          echo "developer dir: $(xcode-select -p)"
-
-      - name: Derive the version
-        id: version
-        run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            version="${GITHUB_REF_NAME#v}"
-          else
-            # Dry run. Deliberately not a plausible release number, so a dispatch build
-            # can never be mistaken for one if the .dmg escapes into the world.
-            version="0.0.0-dev"
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Building version $version"
-
-      # Before the build, not after: a release that ships a failing suite is worse than
-      # one that never gets built.
-      - name: Test
-        run: Scripts/test.sh
-
-      - name: Build the universal app and the .dmg
-        env:
-          MARKETING_VERSION: ${{ steps.version.outputs.version }}
-        run: Scripts/bundle.sh release
-
-      # §5 asks for universal. The lipo path that produces it is easy to break in a way
-      # that still yields a working app on whichever architecture the runner happens to
-      # be — which is exactly how the release path went unnoticed-broken once before.
-      - name: Verify the bundle
-        run: Scripts/verify-bundle.sh ".build/WW8L ADIF Magic.app"
-
-      - name: Verify both architectures and the signature
-        run: |
-          binary=".build/WW8L ADIF Magic.app/Contents/MacOS/ADIFMagic"
-          archs="$(lipo -archs "$binary")"
-          echo "architectures: $archs"
-          for required in arm64 x86_64; do
-            case " $archs " in
-              *" $required "*) ;;
-              *) echo "::error::$required missing from the universal binary"; exit 1 ;;
-            esac
-          done
-          codesign --verify --strict ".build/WW8L ADIF Magic.app"
-          echo "shipping version: $(/usr/libexec/PlistBuddy \
-            -c 'Print :CFBundleShortVersionString' \
-            ".build/WW8L ADIF Magic.app/Contents/Info.plist")"
-
-      - name: Name the asset
-        id: asset
-        run: |
-          asset="WW8L-ADIF-Magic-${{ steps.version.outputs.version }}-universal.dmg"
-          cp ".build/WW8L ADIF Magic.dmg" "$asset"
-          echo "path=$asset" >> "$GITHUB_OUTPUT"
-          ls -lh "$asset"
-
-      - name: Upload the dry-run build
-        if: github.ref_type != 'tag'
-        uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: adif-magic-dry-run
-          path: ${{ steps.asset.outputs.path }}
-          retention-days: 7
-
-      # Draft, never published outright: it leaves room to check the .dmg on a real Mac
-      # before anyone can download it, and un-drafting costs nothing where re-running the
-      # build to replace a bad published asset costs another 10x run.
-      - name: Publish the draft release
+          path: built
+      - name: Name the files
+        run: |
+          mkdir release
+          name="release/WW8L-ADIF-Magic-$VERSION"
+          cp built/macOS/dmg/*_"$STAMP"_*.dmg "$name-macOS.dmg"
+          cp built/Windows/nsis/*_"$STAMP"_*.exe "$name-Windows-setup.exe"
+          cp built/Linux/deb/*_"$STAMP"_*.deb "$name-Linux.deb"
+          cp built/Linux/appimage/*_"$STAMP"_*.AppImage "$name-Linux.AppImage"
+          sed "s/@VERSION@/$VERSION/g" Support/release-notes.md >notes.md
+          ls -l release
+      - name: Make the draft
         if: github.ref_type == 'tag'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # A block scalar rather than a heredoc inside the run script: YAML owns the
-          # line breaks, the shell only expands one variable, and there is no nesting of
-          # quoting rules to get wrong on a run that costs a version number to retry.
-          # Keep this in step with README.md's "First launch: macOS will block it".
-          # The control-click -> Open shortcut that the sibling project's README still
-          # documents was removed in macOS 15, so it is deliberately not the headline
-          # instruction here: this app supports macOS 14 and up, and telling the majority
-          # of users to do something that silently fails is worse than saying nothing.
-          NOTES: |
-            Universal build for Apple Silicon and Intel. Requires macOS 14 or later.
-
-            ### First launch: macOS will block it
-
-            Expected, and not a sign anything is wrong with the download. This build is
-            **ad-hoc signed and not notarized** — notarizing requires a paid Apple
-            Developer account this project does not have — so macOS treats it as coming
-            from an unidentified developer.
-
-            To get past it once:
-
-            1. Double-click **WW8L ADIF Magic**. macOS blocks it — dismiss the warning.
-            2. Open **System Settings › Privacy & Security**.
-            3. In the **Security** section, a message names WW8L ADIF Magic as blocked, with
-               an **Open Anyway** button. Click it, confirm, and authenticate if asked.
-
-            You only do this once. On macOS 14 you can instead control-click the app and
-            choose **Open**; that shortcut was removed in macOS 15, which is why the route
-            above is the one documented. If you prefer one command:
-
-                xattr -dr com.apple.quarantine "/Applications/WW8L ADIF Magic.app"
-
-            ### Your log files are never modified
-
-            The only thing that writes to the file you opened is Save. POTA stamping and
-            splitting always write new files, and an unedited file written back out is
-            byte-identical to what came in.
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            --draft \
-            --title "WW8L ADIF Magic ${{ steps.version.outputs.version }}" \
-            --notes "$NOTES" \
-            "${{ steps.asset.outputs.path }}"
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "WW8L ADIF Magic $VERSION" --notes-file notes.md release/*

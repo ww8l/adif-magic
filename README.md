@@ -1,7 +1,7 @@
 # WW8L ADIF Magic
 
-A native macOS editor for amateur radio ADIF log files, with purpose-built tools for
-Parks on the Air (POTA) activation logs.
+An editor for amateur radio ADIF log files on macOS, Windows and Linux, with purpose-built
+tools for Parks on the Air (POTA) activation logs.
 
 **Status: released, in use, and still being built.** Download it from the
 [Releases](../../releases) page. See [DESIGN.md](DESIGN.md) for the full specification
@@ -29,7 +29,7 @@ Around that it does the editing a log actually needs:
 - **Find duplicates.** QSOs that repeat, every one shown before any is removed.
 - **Fill from QRZ.** Name, location and zone fields for callsigns you would otherwise
   type by hand. Empty cells only — it never overwrites something you entered.
-- **Find and replace (⌘F, ⌥⌘F).** Across every column at once. Replace acts on the
+- **Find and replace (⌘F, or Ctrl+F).** Across every column at once. Replace acts on the
   selected QSOs or on every match, as one undoable edit.
 - **Delete a column.** Right-click its header. Undoable, and undo puts it back in place.
 
@@ -52,109 +52,68 @@ only if you have entered QRZ credentials, and it sends one callsign — never yo
 never a file. With no credentials stored, the app never opens a connection at all. There
 is no telemetry, no update check, and no analytics.
 
-## Requirements
-
-macOS 14 or later. Universal (Apple Silicon and Intel).
-
-Windows and Linux versions are being built and are not ready to use yet.
-
-## Building
-
-Requires the Swift toolchain from Xcode or the Command Line Tools. No third-party
-dependencies.
-
-```sh
-swift build
-Scripts/test.sh     # ADIFKit unit tests, including round-trip fidelity
-```
-
-Tests use swift-testing. `Scripts/test.sh` wraps `swift test` with the search paths
-`Testing.framework` needs when building against Command Line Tools without a full
-Xcode install; with Xcode present, plain `swift test` also works.
-
-`swift build` compiles the code but does not produce a runnable Mac app — see
-[Building the app from source](#building-the-app-from-source) below for that.
-
 ## Installing
 
-Download the latest `.dmg` from the [Releases](../../releases) page. It is a universal
-build — Apple Silicon and Intel — and needs macOS 14 or later.
+Download the file for your system from the [Releases](../../releases) page.
 
-Open the `.dmg` and drag **WW8L ADIF Magic** onto the **Applications** shortcut beside it.
+| System | File |
+|---|---|
+| macOS 14 or later, Apple or Intel | `macOS.dmg` |
+| Windows 10 or 11, 64-bit Intel or AMD | `Windows-setup.exe` |
+| Debian, Ubuntu and relatives, 64-bit Intel or AMD | `Linux.deb` |
+| Other Linux, 64-bit Intel or AMD | `Linux.AppImage` |
 
-Through `v26.11.27` the app was called **ADIF Editor**. macOS treats the renamed app as a
-different one, so it installs beside the old copy rather than replacing it — drag ADIF
-Editor to the Trash — and your QRZ username and password need entering once more in
-Settings.
+The app is not signed by a paid developer account, which this project does not have, so
+your system may object the first time. That is expected, and not a sign that anything is
+wrong with the download.
 
-Building from source works too and is described [below](#building-the-app-from-source);
-the only thing it needs is Swift, since the project has no dependencies.
+**macOS.** Open the `.dmg` and drag **WW8L ADIF Magic** onto **Applications**. Then:
 
-### First launch: macOS will block it
-
-It will. This is expected, and it is not a sign that anything is wrong with the download.
-
-WW8L ADIF Magic is **ad-hoc signed and not notarized**. Notarizing requires a paid Apple
-Developer account, which this project does not have. macOS therefore treats the app as
-coming from an unidentified developer and refuses to open it the first time.
-
-You have three ways past it. Pick one.
-
-**1. Open Anyway** (no Terminal required)
-
-1. Double-click WW8L ADIF Magic. macOS blocks it — dismiss the warning.
+1. Double-click the app. macOS blocks it; dismiss the warning.
 2. Open **System Settings › Privacy & Security**.
-3. Scroll to the **Security** section. A message names WW8L ADIF Magic as having been
-   blocked, with an **Open Anyway** button. Click it.
-4. Confirm, and authenticate if asked.
+3. In the **Security** section a message names WW8L ADIF Magic. Click **Open Anyway** and
+   confirm.
 
-You only do this once. On macOS 14 you can instead control-click the app and choose
-**Open**; that shortcut was removed in macOS 15, which is why the route above is the one
-documented here.
-
-**2. Remove the quarantine flag** (one command)
+On macOS 14 you can control-click the app and choose **Open** instead. Or, in Terminal:
 
 ```sh
 xattr -dr com.apple.quarantine "/Applications/WW8L ADIF Magic.app"
 ```
 
-Then open it normally.
+**Windows.** Run the setup program. If SmartScreen appears, choose **More info**, then
+**Run anyway**.
 
-**3. Build it yourself**
+**Linux.** Install the `.deb` with `sudo apt install ./` and its name. For the AppImage, make
+it executable with `chmod +x` and run it. An AppImage installs nothing, so double-clicking a
+log will not open it; open logs from inside the app.
 
-If you would rather not run a binary you did not build — a reasonable position, and the
-intended answer to the signing question — see below. The app you build locally is not
-quarantined, so none of this applies to it.
+### Coming from an earlier version
 
-### Building the app from source
+Through `v26.12.21` this was a different app, for the Mac only. The new one takes its place
+in Applications. It starts with fresh settings, so expect to enter your QRZ username and
+password again. Your logs are not affected.
 
-`swift build` alone produces a bare executable, which is not a Mac app: the document type
-associations live in `Info.plist`, and Apple Silicon refuses to run an unsigned arm64
-binary at all. `Scripts/bundle.sh` assembles the bundle and ad-hoc signs it.
+## Building from source
+
+Requires [Rust](https://rustup.rs), and on Linux the packages that
+[Tauri lists](https://tauri.app/start/prerequisites/#linux).
 
 ```sh
-Scripts/bundle.sh            # debug, your architecture — for development
-Scripts/bundle.sh release    # universal arm64 + x86_64, plus the .dmg
+cargo test                  # the core's tests, including round-trip fidelity
+cargo run -p adifmagic      # the app
+Scripts/preview.sh          # on a Mac: builds target/WW8L ADIF Magic.app
 ```
 
-Both land in `.build/`. Either can be dragged to `/Applications`. The app you build
-yourself is not quarantined, so none of the first-launch steps above apply to it.
-
-The icon is generated during the bundle step from `Support/Icon/AppIcon-1024.png` using
-`sips` and `iconutil`, both of which ship with macOS. There is no committed `.icns`, so
-the PNG is the only thing to change if you want a different icon.
+`crates/core` is everything that decides what happens to a log, and `crates/app` is the
+windows around it. `Sources/` holds the earlier Mac app, kept because the two cores are
+checked against each other.
 
 If you are working on the project rather than just building it once, enable the pre-push
-hook:
+hook, which runs `Scripts/ci-local.sh` before every push. It needs a Mac.
 
 ```sh
 git config core.hooksPath .githooks
 ```
-
-It runs `Scripts/ci-local.sh` — a build and the full test suite — before every push. This
-is the project's primary check. Continuous integration deliberately does not run on
-pushes to `main`, so nothing on the server will catch what the hook misses until a release
-is built.
 
 ## License
 

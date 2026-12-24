@@ -4,8 +4,8 @@
 <dict>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Tim Annable. GPL-3.0-or-later. No warranty.</string>
-	<!-- Alternate everywhere, so that this preview never takes logs from the app that
-	     ships. The .adi type is imported for the same reason: that app declares it. -->
+	<!-- Text files are openable because FT8CN writes logs to .txt (decision 13), and only
+	     Alternate, because this is not the Mac's text editor. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -14,15 +14,26 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>LSHandlerRank</key>
-			<string>Alternate</string>
+			<string>Owner</string>
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.ww8l.adifmagic.adi</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Text File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
 				<string>public.plain-text</string>
 			</array>
 		</dict>
 	</array>
-	<key>UTImportedTypeDeclarations</key>
+	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>

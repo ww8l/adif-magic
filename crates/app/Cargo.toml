@@ -1,6 +1,7 @@
 [package]
 name = "adifmagic"
-version = "0.1.1"
+# A release takes its number from its tag (decision 19). This is what any other build says.
+version = "0.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
